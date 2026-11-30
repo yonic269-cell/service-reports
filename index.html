@@ -405,6 +405,7 @@
       <div class="field">
         <label>מייל לקוח / ספק</label>
         <input type="email" id="clientEmail" placeholder="name@company.com" />
+        <button type="button" id="pickContactEmailBtn">בחר מאנשי קשר</button>
       </div>
       <div class="field">
         <label>מקום השירות / כתובת</label>
@@ -813,6 +814,14 @@ function handleLogoFile(input) {
   }
 })();
 
+</script>
+  <script>
+document.getElementById('pickContactEmailBtn')?.addEventListener('click', async () => {
+  const input = document.getElementById('clientEmail');
+  if (!input || !navigator.contacts?.select) return alert('הדפדפן לא תומך בבחירה ישירה מאנשי קשר.');
+  const res = await navigator.contacts.select(['email'], { multiple: false });
+  if (res?.[0]?.email?.[0]) { input.value = res[0].email[0]; input.dispatchEvent(new Event('change', { bubbles: true })); }
+});
 </script>
 </body>
 </html>
