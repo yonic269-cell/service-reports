@@ -658,10 +658,12 @@ function sendWhatsApp() {
 }
 
 function sendEmail() {
-  const to = encodeURIComponent(document.getElementById("clientEmail").value || "Yoni.service.cnc@gmail.com");
-  const subject = encodeURIComponent(`דו"ח שרות מס' ${document.getElementById("docNumber").value} - ${document.getElementById("clientName").value}`);
+  const to = encodeURIComponent(document.getElementById("clientEmail").value || "yoni.service.cnc@gmail.com");
+  const subject = encodeURIComponent(`דו"ח שירות מס' ${document.getElementById("docNumber").value} - ${document.getElementById("clientName").value}`);
   const body = encodeURIComponent(getSummaryText());
   window.location.href = `mailto:${to}?subject=${subject}&body=${body}`;
+
+  advanceDocNumberAfterSend();
 }
 
 function newReport() {
@@ -826,6 +828,91 @@ document.getElementById('pickContactEmailBtn')?.addEventListener('click', async 
   if (!input || !navigator.contacts?.select) return alert('הדפדפן לא תומך בבחירה ישירה מאנשי קשר.');
   const res = await navigator.contacts.select(['email'], { multiple: false });
   if (res?.[0]?.email?.[0]) { input.value = res[0].email[0]; input.dispatchEvent(new Event('change', { bubbles: true })); }
+});
+    const CLOUD_SYNC_URL = '';
+const DOC_NUM_STORAGE_KEY = 'activeDocNumber';
+
+function getDocNumberInput() {
+  return document.getElementById('docNumber');
+}
+
+async function syncDocNumberFromCloud() {
+  const input = getDocNumberInput();
+  const savedLocal = localStorage.getItem(DOC_NUM_STORAGE_KEY);
+  if (input && savedLocal) {
+    input.value = savedLocal;
+  }
+
+  if (!CLOUD_SYNC_URL) return;
+  try {
+    const res = await fetch(CLOUD_SYNC_URL);
+    const data = await res.json();
+    if (data && data.ok && data.nextNumber) {
+      localStorage.setItem(DOC_NUM_STORAGE_KEY, String(data.nextNumber));
+      if (input) input.value = String(data.nextNumber);
+    }
+  } catch (err) {
+    console.warn('Cloud sync unavailable:', err);
+  }
+}
+
+function bindManualDocNumber() {
+  const input = getDocNumberInput();
+  if (!input) return;
+
+  input.addEventListener('change', async () => {
+    const manualNum = parseInt(input.value, 10);
+    if (isNaN(manualNum)) return;
+
+    localStorage.setItem(DOC_NUM_STORAGE_KEY, String(manualNum));
+
+    if (!CLOUD_SYNC_URL) return;
+    try {
+      await fetch(CLOUD_SYNC_URL, {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'setNumber',
+          reportNumber: manualNum
+        })
+      });
+    } catch (err) {
+      console.warn('Manual number cloud update failed:', err);
+    }
+  });
+}
+
+async function advanceDocNumberAfterSend() {
+  const input = getDocNumberInput();
+  const currentNum = parseInt(input?.value || localStorage.getItem(DOC_NUM_STORAGE_KEY) || '4412', 10);
+  const nextNum = currentNum + 1;
+
+  localStorage.setItem(DOC_NUM_STORAGE_KEY, String(nextNum));
+  if (input) {
+    input.value = String(nextNum);
+  }
+
+  if (!CLOUD_SYNC_URL) return;
+  try {
+    await fetch(CLOUD_SYNC_URL, {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'reportSent',
+        sentNumber: currentNum,
+        nextNumber: nextNum,
+        clientName: document.getElementById('clientName')?.value || '',
+        clientEmail: document.getElementById('clientEmail')?.value || '',
+        machine: document.getElementById('machineInfo')?.value || '',
+        timestamp: new Date().toISOString()
+      })
+    });
+  } catch (err) {
+    console.warn('Advance number cloud update failed:', err);
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  bindManualDocNumber();
+  syncDocNumberFromCloud();
 });
 </script>
 </body>
