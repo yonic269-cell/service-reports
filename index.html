@@ -914,19 +914,19 @@ window.addEventListener('DOMContentLoaded', () => {
   bindManualDocNumber();
   syncDocNumberFromCloud();
 });
-    (function initGuidedVoiceBubble() {
+    (function initCompactVoiceBubble() {
   const guidedFields = [
     { label: 'שם לקוח', ids: ['clientName', 'customerName'], manualDefault: false },
-    { label: 'איש קשר למייל', ids: ['clientEmail', 'contactEmail', 'email'], manualDefault: false },
+    { label: 'מייל לקוח', ids: ['clientEmail', 'contactEmail', 'email'], manualDefault: false },
     { label: 'ספק', ids: ['supplier', 'vendor'], manualDefault: true },
     { label: 'מקום השירות', ids: ['serviceLocation', 'location'], manualDefault: true },
     { label: 'כתובת', ids: ['address', 'clientAddress'], manualDefault: true },
     { label: 'איש קשר באתר', ids: ['siteContact', 'contactName'], manualDefault: true },
     { label: 'סוג מכונה', ids: ['machineInfo', 'machineType', 'machine'], manualDefault: true },
     { label: 'תאריך', ids: ['reportDate', 'date'], manualDefault: true },
-    { label: 'תיאור העבודה', ids: ['workSummary', 'workDesc', 'summary'], manualDefault: false },
-    { label: 'תיאור הבעיה', ids: ['problemDesc', 'problem', 'issueDesc'], manualDefault: false },
-    { label: 'תיאור הטיפול', ids: ['treatmentDesc', 'solution', 'treatment'], manualDefault: false },
+    { label: 'תיאור עבודה', ids: ['workSummary', 'workDesc', 'summary'], manualDefault: false },
+    { label: 'תיאור בעיה', ids: ['problemDesc', 'problem', 'issueDesc'], manualDefault: false },
+    { label: 'תיאור טיפול', ids: ['treatmentDesc', 'solution', 'treatment'], manualDefault: false },
     { label: 'שעות', ids: ['hours', 'workHours', 'totalHours'], manualDefault: false },
     { label: 'חתימות', ids: ['signature', 'signatures'], manualDefault: true }
   ];
@@ -944,21 +944,22 @@ window.addEventListener('DOMContentLoaded', () => {
 
   let stepIndex = 0;
   let isRecording = false;
+  let prevHighlighted = null;
 
   const bubble = document.createElement('div');
   bubble.id = 'miniVoiceBubble';
   bubble.style.cssText = [
     'position:fixed',
-    'right:16px',
-    'bottom:20px',
+    'left:10px',
+    'bottom:12px',
     'z-index:9999',
-    'width:220px',
-    'background:#111827',
+    'width:168px',
+    'background:rgba(17,24,39,0.92)',
     'color:#f9fafb',
-    'border:1.5px solid #38bdf8',
-    'border-radius:16px',
-    'padding:10px 12px',
-    'box-shadow:0 10px 25px rgba(0,0,0,0.45)',
+    'border:1px solid #38bdf8',
+    'border-radius:12px',
+    'padding:6px 8px',
+    'box-shadow:0 6px 16px rgba(0,0,0,0.35)',
     'font-family:inherit',
     'direction:rtl',
     'touch-action:none',
@@ -966,22 +967,21 @@ window.addEventListener('DOMContentLoaded', () => {
   ].join(';');
 
   bubble.innerHTML = `
-    <div id="bubbleDragHandle" style="display:flex;justify-content:space-between;align-items:center;cursor:grab;padding-bottom:6px;border-bottom:1px solid #1f2937;">
-      <span id="bubbleStepTitle" style="font-size:13px;font-weight:700;color:#7dd3fc;">קוביה</span>
-      <button type="button" id="bubbleMinimizeBtn" style="background:none;border:none;color:#9ca3af;font-size:15px;cursor:pointer;padding:0 4px;">—</button>
+    <div id="bubbleDragHandle" style="display:flex;justify-content:space-between;align-items:center;cursor:grab;gap:4px;margin-bottom:4px;">
+      <span id="bubbleStepTitle" style="font-size:11px;font-weight:700;color:#7dd3fc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">קוביה</span>
+      <button type="button" id="bubbleMinimizeBtn" style="background:none;border:none;color:#9ca3af;font-size:12px;cursor:pointer;padding:0 2px;line-height:1;">—</button>
     </div>
     <div id="bubbleBody">
-      <div id="bubblePrompt" style="font-size:12px;line-height:1.35;margin:8px 0;color:#e5e7eb;"></div>
-      <div style="display:flex;gap:6px;">
-        <button type="button" id="bubbleTalkBtn" style="flex:1;padding:7px 6px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">דבר</button>
-        <button type="button" id="bubbleSkipBtn" style="padding:7px 8px;border:1px solid #374151;border-radius:8px;background:#1f2937;color:#e5e7eb;font-size:12px;cursor:pointer;">ידני / הבא</button>
+      <div id="bubblePrompt" style="font-size:10.5px;line-height:1.25;margin-bottom:5px;color:#e5e7eb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+      <div style="display:flex;gap:4px;">
+        <button type="button" id="bubbleTalkBtn" style="flex:1;padding:4px;border:none;border-radius:6px;background:#0284c7;color:#fff;font-size:11px;font-weight:700;cursor:pointer;">דבר</button>
+        <button type="button" id="bubbleSkipBtn" style="padding:4px 6px;border:1px solid #374151;border-radius:6px;background:#1f2937;color:#e5e7eb;font-size:11px;cursor:pointer;">הבא</button>
       </div>
     </div>
   `;
 
   document.body.appendChild(bubble);
 
-  // גרירה חופשית עם אצבע או עכבר
   const handle = document.getElementById('bubbleDragHandle');
   let dragging = false;
   let startX = 0, startY = 0, origLeft = 0, origTop = 0;
@@ -1013,7 +1013,6 @@ window.addEventListener('DOMContentLoaded', () => {
     dragging = false;
   });
 
-  // מזעור / הרחבה בלחיצה מהירה
   const minBtn = document.getElementById('bubbleMinimizeBtn');
   const bodyEl = document.getElementById('bubbleBody');
   minBtn.addEventListener('click', () => {
@@ -1026,8 +1025,6 @@ window.addEventListener('DOMContentLoaded', () => {
   const promptEl = document.getElementById('bubblePrompt');
   const talkBtn = document.getElementById('bubbleTalkBtn');
   const skipBtn = document.getElementById('bubbleSkipBtn');
-
-  let prevHighlighted = null;
 
   function speak(text) {
     if ('speechSynthesis' in window) {
@@ -1048,15 +1045,14 @@ window.addEventListener('DOMContentLoaded', () => {
 
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      el.style.outline = '2.5px solid #38bdf8';
+      el.style.outline = '2px solid #38bdf8';
       prevHighlighted = el;
     }
 
-    const msg = step.manualDefault
-      ? `אני בקוביית ${step.label}. מילוי ידני — הקלד או לחץ "ידני / הבא".`
-      : `אני בקוביית ${step.label}, מה למלא?`;
+    promptEl.textContent = step.manualDefault
+      ? 'ידני — הקלד או לחץ הבא'
+      : `מה למלא ב${step.label}?`;
 
-    promptEl.textContent = msg;
     if (announce) speak(`אני בקוביית ${step.label}, מה למלא?`);
   }
 
@@ -1082,7 +1078,7 @@ window.addEventListener('DOMContentLoaded', () => {
         stepIndex++;
         focusCurrentStep(true);
       } else {
-        promptEl.textContent = 'סיימנו לעבור על הקוביות. בדוק ושלח ידנית.';
+        promptEl.textContent = 'סיימנו. בדוק ושלח ידנית';
         speak('סיימנו לעבור על הקוביות');
       }
     };
@@ -1095,7 +1091,7 @@ window.addEventListener('DOMContentLoaded', () => {
     recognition.onerror = () => {
       isRecording = false;
       talkBtn.textContent = 'דבר';
-      promptEl.textContent = 'לא נקלט דיבור. נסה שוב או לחץ "ידני / הבא".';
+      promptEl.textContent = 'נסה שוב או לחץ הבא';
     };
   } else {
     talkBtn.disabled = true;
@@ -1105,7 +1101,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (!recognition) return;
     if (!isRecording) {
       isRecording = true;
-      talkBtn.textContent = 'מקשיב...';
+      talkBtn.textContent = '...';
       recognition.start();
     } else {
       recognition.stop();
@@ -1113,13 +1109,8 @@ window.addEventListener('DOMContentLoaded', () => {
   });
 
   skipBtn.addEventListener('click', () => {
-    if (stepIndex < activeSteps.length - 1) {
-      stepIndex++;
-      focusCurrentStep(true);
-    } else {
-      stepIndex = 0;
-      focusCurrentStep(true);
-    }
+    stepIndex = stepIndex < activeSteps.length - 1 ? stepIndex + 1 : 0;
+    focusCurrentStep(true);
   });
 
   window.addEventListener('DOMContentLoaded', () => {
