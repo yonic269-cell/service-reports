@@ -543,6 +543,16 @@
     <div id="backupTab" class="tab-panel">
       <p style="font-size:13px;color:var(--muted);">ייצא קובץ JSON להעברה בין מחשבים או גיבוי.</p>
       <button type="button" onclick="exportJson()">ייצא גיבוי JSON</button>
+      <div style="margin-top:12px;padding-top:10px;border-top:1px solid #e5e7eb;display:grid;gap:8px;">
+  <div>
+    <label for="backupDriveEmailInput" style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">מייל לגיבוי (חשבון גוגל דרייב)</label>
+    <input id="backupDriveEmailInput" type="email" placeholder="backup-drive@gmail.com" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;">
+  </div>
+  <div>
+    <label for="senderReportEmailInput" style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">מייל לשליחת דוחות (המייל שלי)</label>
+    <input id="senderReportEmailInput" type="email" placeholder="my-email@gmail.com" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;">
+  </div>
+</div>
     </div>
   </div>
 </div>
@@ -1216,7 +1226,15 @@ window.addEventListener('DOMContentLoaded', () => {
     }));
   });
 })();
-    
+ (function initModalEmails() {
+  const bEl = document.getElementById('backupDriveEmailInput');
+  const sEl = document.getElementById('senderReportEmailInput');
+  if (!bEl || !sEl) return;
+  bEl.value = localStorage.getItem('backupDriveEmail') || '';
+  sEl.value = localStorage.getItem('senderReportEmail') || '';
+  bEl.addEventListener('input', () => localStorage.setItem('backupDriveEmail', bEl.value.trim()));
+  sEl.addEventListener('input', () => localStorage.setItem('senderReportEmail', sEl.value.trim()));
+})();   
  </script>
 </body>
 </html>
