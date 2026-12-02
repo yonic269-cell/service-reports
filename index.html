@@ -915,20 +915,15 @@ window.addEventListener('DOMContentLoaded', () => {
   syncDocNumberFromCloud();
 });
     (function initCompactVoiceBubble() {
-  const guidedFields = [
+ const guidedFields = [
     { label: 'שם לקוח', ids: ['clientName', 'customerName'], manualDefault: false },
-    { label: 'מייל לקוח', ids: ['clientEmail', 'contactEmail', 'email'], manualDefault: false },
-    { label: 'ספק', ids: ['supplier', 'vendor'], manualDefault: true },
-    { label: 'מקום השירות', ids: ['serviceLocation', 'location'], manualDefault: true },
-    { label: 'כתובת', ids: ['address', 'clientAddress'], manualDefault: true },
-    { label: 'איש קשר באתר', ids: ['siteContact', 'contactName'], manualDefault: true },
-    { label: 'סוג מכונה', ids: ['machineInfo', 'machineType', 'machine'], manualDefault: true },
-    { label: 'תאריך', ids: ['reportDate', 'date'], manualDefault: true },
-    { label: 'תיאור עבודה', ids: ['workSummary', 'workDesc', 'summary'], manualDefault: false },
-    { label: 'תיאור בעיה', ids: ['problemDesc', 'problem', 'issueDesc'], manualDefault: false },
-    { label: 'תיאור טיפול', ids: ['treatmentDesc', 'solution', 'treatment'], manualDefault: false },
-    { label: 'שעות', ids: ['hours', 'workHours', 'totalHours'], manualDefault: false },
-    { label: 'חתימות', ids: ['signature', 'signatures'], manualDefault: true }
+    { label: 'ספק', ids: ['supplier', 'vendor'], manualDefault: false },
+    { label: 'מקום השירות', ids: ['serviceLocation', 'location'], manualDefault: false },
+    { label: 'כתובת', ids: ['address', 'clientAddress'], manualDefault: false },
+    { label: 'איש קשר באתר', ids: ['siteContact', 'contactName'], manualDefault: false },
+    { label: 'סוג מכונה', ids: ['machineInfo', 'machineType', 'machine'], manualDefault: false },
+    { label: 'תיאור הבעיה', ids: ['problemDesc', 'problem', 'issueDesc'], manualDefault: false },
+    { label: 'תיאור הטיפול', ids: ['treatmentDesc', 'solution', 'treatment'], manualDefault: false }
   ];
 
   function findFieldElement(ids) {
