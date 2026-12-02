@@ -1216,6 +1216,47 @@ window.addEventListener('DOMContentLoaded', () => {
     }));
   });
 })();
+    (function initEmailSettingsHelper() {
+  const BACKUP_EMAIL_KEY = 'backupDriveEmail';
+  const SENDER_EMAIL_KEY = 'senderReportEmail';
+
+  window.getServiceEmailSettings = function () {
+    return {
+      backupDriveEmail: (localStorage.getItem(BACKUP_EMAIL_KEY) || '').trim(),
+      senderReportEmail: (localStorage.getItem(SENDER_EMAIL_KEY) || '').trim()
+    };
+  };
+
+  window.setServiceEmailSettings = function (backupEmail, senderEmail) {
+    if (typeof backupEmail === 'string') {
+      localStorage.setItem(BACKUP_EMAIL_KEY, backupEmail.trim());
+    }
+    if (typeof senderEmail === 'string') {
+      localStorage.setItem(SENDER_EMAIL_KEY, senderEmail.trim());
+    }
+  };
+
+  // אם קיימים בטופס שדות עם id מתאים, סנכרן אותם אוטומטית
+  window.addEventListener('DOMContentLoaded', () => {
+    const backupInput = document.getElementById('backupDriveEmail');
+    const senderInput = document.getElementById('senderReportEmail');
+    const current = window.getServiceEmailSettings();
+
+    if (backupInput) {
+      if (current.backupDriveEmail) backupInput.value = current.backupDriveEmail;
+      backupInput.addEventListener('change', () => {
+        window.setServiceEmailSettings(backupInput.value, undefined);
+      });
+    }
+
+    if (senderInput) {
+      if (current.senderReportEmail) senderInput.value = current.senderReportEmail;
+      senderInput.addEventListener('change', () => {
+        window.setServiceEmailSettings(undefined, senderInput.value);
+      });
+    }
+  });
+})();
 </script>
 </body>
 </html>
