@@ -1117,17 +1117,22 @@ window.addEventListener('DOMContentLoaded', () => {
     focusCurrentStep(false);
   });
 })();
-    (function initCornerResizeHandles() {
+    (function initMinorTwoCornerResize() {
   const bubble = document.getElementById('miniVoiceBubble');
   if (!bubble) return;
 
   const SIZE_KEY = 'miniVoiceBubbleSize';
   const POS_KEY = 'miniVoiceBubblePos';
 
+  bubble.style.minWidth = '0px';
+  bubble.style.minHeight = '0px';
+
   const savedSize = JSON.parse(localStorage.getItem(SIZE_KEY) || 'null');
-  if (savedSize && savedSize.width) {
-    bubble.style.width = savedSize.width + 'px';
-    bubble.style.maxWidth = '95vw';
+  if (savedSize) {
+    if (savedSize.width) bubble.style.width = savedSize.width + 'px';
+    if (savedSize.height) bubble.style.height = savedSize.height + 'px';
+    bubble.style.maxWidth = '96vw';
+    bubble.style.overflow = 'hidden';
   }
 
   const savedPos = JSON.parse(localStorage.getItem(POS_KEY) || 'null');
@@ -1138,71 +1143,82 @@ window.addEventListener('DOMContentLoaded', () => {
     bubble.style.bottom = 'auto';
   }
 
-  const corners = [
-    { name: 'tl', top: '-4px', left: '-4px', cursor: 'nwse-resize', dirX: -1 },
-    { name: 'tr', top: '-4px', right: '-4px', cursor: 'nesw-resize', dirX: 1 },
-    { name: 'bl', bottom: '-4px', left: '-4px', cursor: 'nesw-resize', dirX: -1 },
-    { name: 'br', bottom: '-4px', right: '-4px', cursor: 'nwse-resize', dirX: 1 }
+  const handles = [
+    { bottom: '2px', left: '2px', cursor: 'nesw-resize', dirX: -1, dirY: 1 },
+    { bottom: '2px', right: '2px', cursor: 'nwse-resize', dirX: 1, dirY: 1 }
   ];
 
   let resizing = false;
   let dirX = 1;
+  let dirY = 1;
   let startX = 0;
+  let startY = 0;
   let startWidth = 0;
+  let startHeight = 0;
 
-  corners.forEach((c) => {
-    const handle = document.createElement('div');
-    handle.title = 'גרור להגדלה או הקטנה';
-    handle.textContent = '⤡';
-    handle.style.cssText = [
+  handles.forEach((h) => {
+    const el = document.createElement('div');
+    el.title = 'גרור לרוחב ולגובה';
+    el.textContent = '⌟';
+    el.style.cssText = [
       'position:absolute',
-      c.top ? `top:${c.top}` : '',
-      c.bottom ? `bottom:${c.bottom}` : '',
-      c.left ? `left:${c.left}` : '',
-      c.right ? `right:${c.right}` : '',
-      'width:20px',
-      'height:20px',
+      `bottom:${h.bottom}`,
+      h.left ? `left:${h.left}` : `right:${h.right}`,
+      'width:14px',
+      'height:14px',
       'display:flex',
       'align-items:center',
       'justify-content:center',
-      'font-size:12px',
-      'font-weight:700',
-      'color:#0f172a',
-      'background:#38bdf8',
-      'border-radius:6px',
-      `cursor:${c.cursor}`,
+      'font-size:10px',
+      'line-height:1',
+      'color:rgba(125,211,252,0.55)',
+      'background:transparent',
+      `cursor:${h.cursor}`,
       'touch-action:none',
+      'user-select:none',
       'z-index:10000'
-    ].filter(Boolean).join(';');
+    ].join(';');
 
-    handle.addEventListener('pointerdown', (e) => {
+    el.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       resizing = true;
-      dirX = c.dirX;
+      dirX = h.dirX;
+      dirY = h.dirY;
       startX = e.clientX;
-      startWidth = bubble.getBoundingClientRect().width;
-      handle.setPointerCapture(e.pointerId);
+      startY = e.clientY;
+      const rect = bubble.getBoundingClientRect();
+      startWidth = rect.width;
+      startHeight = rect.height;
+      el.setPointerCapture(e.pointerId);
     });
 
-    handle.addEventListener('pointermove', (e) => {
+    el.addEventListener('pointermove', (e) => {
       if (!resizing) return;
-      const delta = (e.clientX - startX) * dirX;
-      const nextWidth = Math.max(120, Math.min(window.innerWidth - 16, startWidth + delta));
+      const nextWidth = Math.max(92, Math.min(window.innerWidth - 12, startWidth + (e.clientX - startX) * dirX));
+      const nextHeight = Math.max(42, Math.min(window.innerHeight - 12, startHeight + (e.clientY - startY) * dirY));
       bubble.style.width = Math.round(nextWidth) + 'px';
+      bubble.style.height = Math.round(nextHeight) + 'px';
     });
 
-    handle.addEventListener('pointerup', () => {
+    el.addEventListener('pointerup', () => {
       if (!resizing) return;
       resizing = false;
-      localStorage.setItem(SIZE_KEY, JSON.stringify({ width: Math.round(bubble.getBoundingClientRect().width) }));
+      const rect = bubble.getBoundingClientRect();
+      localStorage.setItem(SIZE_KEY, JSON.stringify({
+        width: Math.round(rect.width),
+        height: Math.round(rect.height)
+      }));
     });
 
-    bubble.appendChild(handle);
+    bubble.appendChild(el);
   });
 
   window.addEventListener('pointerup', () => {
     const rect = bubble.getBoundingClientRect();
-    localStorage.setItem(POS_KEY, JSON.stringify({ left: Math.round(rect.left), top: Math.round(rect.top) }));
+    localStorage.setItem(POS_KEY, JSON.stringify({
+      left: Math.round(rect.left),
+      top: Math.round(rect.top)
+    }));
   });
 })();
 </script>
