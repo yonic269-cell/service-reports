@@ -914,6 +914,218 @@ window.addEventListener('DOMContentLoaded', () => {
   bindManualDocNumber();
   syncDocNumberFromCloud();
 });
+    (function initGuidedVoiceBubble() {
+  const guidedFields = [
+    { label: 'שם לקוח', ids: ['clientName', 'customerName'], manualDefault: false },
+    { label: 'איש קשר למייל', ids: ['clientEmail', 'contactEmail', 'email'], manualDefault: false },
+    { label: 'ספק', ids: ['supplier', 'vendor'], manualDefault: true },
+    { label: 'מקום השירות', ids: ['serviceLocation', 'location'], manualDefault: true },
+    { label: 'כתובת', ids: ['address', 'clientAddress'], manualDefault: true },
+    { label: 'איש קשר באתר', ids: ['siteContact', 'contactName'], manualDefault: true },
+    { label: 'סוג מכונה', ids: ['machineInfo', 'machineType', 'machine'], manualDefault: true },
+    { label: 'תאריך', ids: ['reportDate', 'date'], manualDefault: true },
+    { label: 'תיאור העבודה', ids: ['workSummary', 'workDesc', 'summary'], manualDefault: false },
+    { label: 'תיאור הבעיה', ids: ['problemDesc', 'problem', 'issueDesc'], manualDefault: false },
+    { label: 'תיאור הטיפול', ids: ['treatmentDesc', 'solution', 'treatment'], manualDefault: false },
+    { label: 'שעות', ids: ['hours', 'workHours', 'totalHours'], manualDefault: false },
+    { label: 'חתימות', ids: ['signature', 'signatures'], manualDefault: true }
+  ];
+
+  function findFieldElement(ids) {
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (el) return el;
+    }
+    return null;
+  }
+
+  const activeSteps = guidedFields.filter(f => !!findFieldElement(f.ids));
+  if (!activeSteps.length) return;
+
+  let stepIndex = 0;
+  let isRecording = false;
+
+  const bubble = document.createElement('div');
+  bubble.id = 'miniVoiceBubble';
+  bubble.style.cssText = [
+    'position:fixed',
+    'right:16px',
+    'bottom:20px',
+    'z-index:9999',
+    'width:220px',
+    'background:#111827',
+    'color:#f9fafb',
+    'border:1.5px solid #38bdf8',
+    'border-radius:16px',
+    'padding:10px 12px',
+    'box-shadow:0 10px 25px rgba(0,0,0,0.45)',
+    'font-family:inherit',
+    'direction:rtl',
+    'touch-action:none',
+    'user-select:none'
+  ].join(';');
+
+  bubble.innerHTML = `
+    <div id="bubbleDragHandle" style="display:flex;justify-content:space-between;align-items:center;cursor:grab;padding-bottom:6px;border-bottom:1px solid #1f2937;">
+      <span id="bubbleStepTitle" style="font-size:13px;font-weight:700;color:#7dd3fc;">קוביה</span>
+      <button type="button" id="bubbleMinimizeBtn" style="background:none;border:none;color:#9ca3af;font-size:15px;cursor:pointer;padding:0 4px;">—</button>
+    </div>
+    <div id="bubbleBody">
+      <div id="bubblePrompt" style="font-size:12px;line-height:1.35;margin:8px 0;color:#e5e7eb;"></div>
+      <div style="display:flex;gap:6px;">
+        <button type="button" id="bubbleTalkBtn" style="flex:1;padding:7px 6px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">דבר</button>
+        <button type="button" id="bubbleSkipBtn" style="padding:7px 8px;border:1px solid #374151;border-radius:8px;background:#1f2937;color:#e5e7eb;font-size:12px;cursor:pointer;">ידני / הבא</button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(bubble);
+
+  // גרירה חופשית עם אצבע או עכבר
+  const handle = document.getElementById('bubbleDragHandle');
+  let dragging = false;
+  let startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+  handle.addEventListener('pointerdown', (e) => {
+    if (e.target.id === 'bubbleMinimizeBtn') return;
+    dragging = true;
+    const rect = bubble.getBoundingClientRect();
+    bubble.style.left = rect.left + 'px';
+    bubble.style.top = rect.top + 'px';
+    bubble.style.right = 'auto';
+    bubble.style.bottom = 'auto';
+    startX = e.clientX;
+    startY = e.clientY;
+    origLeft = rect.left;
+    origTop = rect.top;
+    handle.setPointerCapture(e.pointerId);
+  });
+
+  handle.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const nextLeft = Math.max(4, Math.min(window.innerWidth - bubble.offsetWidth - 4, origLeft + (e.clientX - startX)));
+    const nextTop = Math.max(4, Math.min(window.innerHeight - bubble.offsetHeight - 4, origTop + (e.clientY - startY)));
+    bubble.style.left = nextLeft + 'px';
+    bubble.style.top = nextTop + 'px';
+  });
+
+  handle.addEventListener('pointerup', () => {
+    dragging = false;
+  });
+
+  // מזעור / הרחבה בלחיצה מהירה
+  const minBtn = document.getElementById('bubbleMinimizeBtn');
+  const bodyEl = document.getElementById('bubbleBody');
+  minBtn.addEventListener('click', () => {
+    const hidden = bodyEl.style.display === 'none';
+    bodyEl.style.display = hidden ? 'block' : 'none';
+    minBtn.textContent = hidden ? '—' : '+';
+  });
+
+  const titleEl = document.getElementById('bubbleStepTitle');
+  const promptEl = document.getElementById('bubblePrompt');
+  const talkBtn = document.getElementById('bubbleTalkBtn');
+  const skipBtn = document.getElementById('bubbleSkipBtn');
+
+  let prevHighlighted = null;
+
+  function speak(text) {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'he-IL';
+      window.speechSynthesis.speak(utter);
+    }
+  }
+
+  function focusCurrentStep(announce = true) {
+    if (prevHighlighted) {
+      prevHighlighted.style.outline = '';
+    }
+    const step = activeSteps[stepIndex];
+    const el = findFieldElement(step.ids);
+    titleEl.textContent = step.label;
+
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.style.outline = '2.5px solid #38bdf8';
+      prevHighlighted = el;
+    }
+
+    const msg = step.manualDefault
+      ? `אני בקוביית ${step.label}. מילוי ידני — הקלד או לחץ "ידני / הבא".`
+      : `אני בקוביית ${step.label}, מה למלא?`;
+
+    promptEl.textContent = msg;
+    if (announce) speak(`אני בקוביית ${step.label}, מה למלא?`);
+  }
+
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognition = null;
+
+  if (SpeechRec) {
+    recognition = new SpeechRec();
+    recognition.lang = 'he-IL';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onresult = (event) => {
+      const spoken = event.results[0][0].transcript.trim();
+      const step = activeSteps[stepIndex];
+      const el = findFieldElement(step.ids);
+      if (el && spoken) {
+        el.value = spoken;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      if (stepIndex < activeSteps.length - 1) {
+        stepIndex++;
+        focusCurrentStep(true);
+      } else {
+        promptEl.textContent = 'סיימנו לעבור על הקוביות. בדוק ושלח ידנית.';
+        speak('סיימנו לעבור על הקוביות');
+      }
+    };
+
+    recognition.onend = () => {
+      isRecording = false;
+      talkBtn.textContent = 'דבר';
+    };
+
+    recognition.onerror = () => {
+      isRecording = false;
+      talkBtn.textContent = 'דבר';
+      promptEl.textContent = 'לא נקלט דיבור. נסה שוב או לחץ "ידני / הבא".';
+    };
+  } else {
+    talkBtn.disabled = true;
+  }
+
+  talkBtn.addEventListener('click', () => {
+    if (!recognition) return;
+    if (!isRecording) {
+      isRecording = true;
+      talkBtn.textContent = 'מקשיב...';
+      recognition.start();
+    } else {
+      recognition.stop();
+    }
+  });
+
+  skipBtn.addEventListener('click', () => {
+    if (stepIndex < activeSteps.length - 1) {
+      stepIndex++;
+      focusCurrentStep(true);
+    } else {
+      stepIndex = 0;
+      focusCurrentStep(true);
+    }
+  });
+
+  window.addEventListener('DOMContentLoaded', () => {
+    focusCurrentStep(false);
+  });
+})();
 </script>
 </body>
 </html>
