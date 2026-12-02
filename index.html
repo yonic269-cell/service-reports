@@ -1117,10 +1117,9 @@ window.addEventListener('DOMContentLoaded', () => {
     focusCurrentStep(false);
   });
 })();
-    (function enableBubbleSizePersistence() {
+    (function initCornerResizeHandles() {
   const bubble = document.getElementById('miniVoiceBubble');
-  const handle = document.getElementById('bubbleDragHandle');
-  if (!bubble || !handle) return;
+  if (!bubble) return;
 
   const SIZE_KEY = 'miniVoiceBubbleSize';
   const POS_KEY = 'miniVoiceBubblePos';
@@ -1139,44 +1138,66 @@ window.addEventListener('DOMContentLoaded', () => {
     bubble.style.bottom = 'auto';
   }
 
-  const resizer = document.createElement('div');
-  resizer.title = 'שנה גודל';
-  resizer.style.cssText = [
-    'position:absolute',
-    'left:3px',
-    'bottom:3px',
-    'width:12px',
-    'height:12px',
-    'cursor:nwse-resize',
-    'border-left:2px solid #7dd3fc',
-    'border-bottom:2px solid #7dd3fc',
-    'border-bottom-left-radius:4px',
-    'touch-action:none'
-  ].join(';');
-  bubble.appendChild(resizer);
+  const corners = [
+    { name: 'tl', top: '-4px', left: '-4px', cursor: 'nwse-resize', dirX: -1 },
+    { name: 'tr', top: '-4px', right: '-4px', cursor: 'nesw-resize', dirX: 1 },
+    { name: 'bl', bottom: '-4px', left: '-4px', cursor: 'nesw-resize', dirX: -1 },
+    { name: 'br', bottom: '-4px', right: '-4px', cursor: 'nwse-resize', dirX: 1 }
+  ];
 
   let resizing = false;
+  let dirX = 1;
   let startX = 0;
   let startWidth = 0;
 
-  resizer.addEventListener('pointerdown', (e) => {
-    e.stopPropagation();
-    resizing = true;
-    startX = e.clientX;
-    startWidth = bubble.getBoundingClientRect().width;
-    resizer.setPointerCapture(e.pointerId);
-  });
+  corners.forEach((c) => {
+    const handle = document.createElement('div');
+    handle.title = 'גרור להגדלה או הקטנה';
+    handle.textContent = '⤡';
+    handle.style.cssText = [
+      'position:absolute',
+      c.top ? `top:${c.top}` : '',
+      c.bottom ? `bottom:${c.bottom}` : '',
+      c.left ? `left:${c.left}` : '',
+      c.right ? `right:${c.right}` : '',
+      'width:20px',
+      'height:20px',
+      'display:flex',
+      'align-items:center',
+      'justify-content:center',
+      'font-size:12px',
+      'font-weight:700',
+      'color:#0f172a',
+      'background:#38bdf8',
+      'border-radius:6px',
+      `cursor:${c.cursor}`,
+      'touch-action:none',
+      'z-index:10000'
+    ].filter(Boolean).join(';');
 
-  resizer.addEventListener('pointermove', (e) => {
-    if (!resizing) return;
-    const nextWidth = Math.max(115, Math.min(window.innerWidth - 16, startWidth + (startX - e.clientX)));
-    bubble.style.width = Math.round(nextWidth) + 'px';
-  });
+    handle.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      resizing = true;
+      dirX = c.dirX;
+      startX = e.clientX;
+      startWidth = bubble.getBoundingClientRect().width;
+      handle.setPointerCapture(e.pointerId);
+    });
 
-  resizer.addEventListener('pointerup', () => {
-    if (!resizing) return;
-    resizing = false;
-    localStorage.setItem(SIZE_KEY, JSON.stringify({ width: Math.round(bubble.getBoundingClientRect().width) }));
+    handle.addEventListener('pointermove', (e) => {
+      if (!resizing) return;
+      const delta = (e.clientX - startX) * dirX;
+      const nextWidth = Math.max(120, Math.min(window.innerWidth - 16, startWidth + delta));
+      bubble.style.width = Math.round(nextWidth) + 'px';
+    });
+
+    handle.addEventListener('pointerup', () => {
+      if (!resizing) return;
+      resizing = false;
+      localStorage.setItem(SIZE_KEY, JSON.stringify({ width: Math.round(bubble.getBoundingClientRect().width) }));
+    });
+
+    bubble.appendChild(handle);
   });
 
   window.addEventListener('pointerup', () => {
