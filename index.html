@@ -1056,36 +1056,35 @@ let mode = 'choose_category'; // 'choose_category' | 'fill_field'
 let currentStep = activeSteps[0] || null;
 
 const categoryMatchers = [
-  { keywords: ['לקוח', 'ספק', 'מכונה'], match: (s) => s.includes('לקוח') || s.includes('ספק') || s.includes('מכונה') },
-  { keywords: ['תיאור', 'תקלה', 'עבודה'], match: (s) => s.includes('תיאור') || s.includes('תקלה') || s.includes('עבודה') },
-  { keywords: ['חלקים', 'חלפים'], match: (s) => s.includes('חלק') },
-  { keywords: ['הערות', 'סיכום'], match: (s) => s.includes('הער') || s.includes('סיכום') },
-  { keywords: ['שעות', 'זמן'], match: (s) => s.includes('שע') || s.includes('זמן') }
-];
+        { keywords: ['לקוח', 'שם לקוח', 'לקוחות'], match: (s) => s.includes('לקוח') },
+        { keywords: ['איש קשר', 'מייל', 'אימייל', 'איש קשר למייל'], match: (s) => s.includes('איש קשר') || s.includes('מייל') || s.includes('אימייל') },
+        { keywords: ['בעיה', 'תקלה', 'פרטי בעיה', 'תיאור'], match: (s) => s.includes('בעיה') || s.includes('תקלה') || s.includes('תיאור') },
+        { keywords: ['פתרון', 'פרטי פתרון', 'טיפול', 'עבודה'], match: (s) => s.includes('פתרון') || s.includes('טיפול') || s.includes('עבודה') },
+        { keywords: ['שעות', 'שעה', 'זמן'], match: (s) => s.includes('שע') || s.includes('זמן') }
+      ];
 
-function findStepByCategoryText(text) {
-  const clean = text.trim();
-  for (const entry of categoryMatchers) {
-    if (entry.keywords.some((k) => clean.includes(k))) {
-      const found = activeSteps.find((s) => entry.match(s));
-      if (found) return found;
-    }
-  }
-  return activeSteps.find((s) => s.includes(clean)) || null;
-}
+      function findStepByCategory(text) {
+        const clean = text.trim();
+        for (const entry of categoryMatchers) {
+          if (entry.keywords.some((k) => clean.includes(k))) {
+            const found = activeSteps.find((s) => entry.match(s));
+            if (found) return found;
+          }
+        }
+        return activeSteps.find((s) => s.includes(clean)) || null;
+      }
 
-function setWaitingForCategory(message, announce = false) {
-  mode = 'choose_category';
-  currentStep = null;
-  if (prevHighlighted) {
-    prevHighlighted.style.outline = '';
-    prevHighlighted = null;
-  }
-  stepLabel.textContent = 'שם לקוח';
-  promptEl.textContent = message || 'מה למלא בשם לקוח?';
-  if (announce && promptEl.textContent) speak(promptEl.textContent);
-}
-
+      function setWaitingForCategory(message, announce = false) {
+        mode = 'choose_category';
+        currentStep = null;
+        if (prevHighlighted) {
+          prevHighlighted.style.outline = '';
+          prevHighlighted = null;
+        }
+        stepLabel.textContent = 'בחר קטגוריה';
+        promptEl.textContent = message || 'איזו קטגוריה למלא? (שם לקוח, איש קשר למייל, פרטי בעיה, פרטי פתרון, שעות)';
+        if (announce && promptEl.textContent) speak(promptEl.textContent);
+      }
 function focusStep(step, announce = false) {
   if (!step) {
     setWaitingForCategory('מה למלא בשם לקוח?', announce);
