@@ -1041,110 +1041,118 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 
  bubble.style.resize = 'both';
-    bubble.style.overflow = 'auto';
-    bubble.style.minWidth = '220px';
-    bubble.style.minHeight = '110px';
+bubble.style.overflow = 'auto';
+bubble.style.minWidth = '270px';
+bubble.style.minHeight = '132px';
 
-    let mode = 'choose_category'; // 'choose_category' | 'fill_field'
-    let currentStep = activeSteps[0] || null;
+let mode = 'choose_category'; // 'choose_category' | 'fill_field'
+let currentStep = activeSteps[0] || null;
 
-    const categoryMatchers = [
-      { keywords: ['לקוח', 'שם לקוח'], match: (s) => s.label.includes('לקוח') },
-      { keywords: ['ספק'], match: (s) => s.label.includes('ספק') },
-      { keywords: ['כתובת אתר', 'אתר'], match: (s) => s.label.includes('כתובת אתר') },
-      { keywords: ['כתובת'], match: (s) => s.label === 'כתובת' || s.label.includes('כתובת') },
-      { keywords: ['איש קשר', 'מייל', 'אימייל', 'איש קשר למייל'], match: (s) => s.label.includes('איש קשר') || s.ids.some((id) => id.toLowerCase().includes('contact') || id.toLowerCase().includes('email')) },
-      { keywords: ['מכונה', 'סוג מכונה'], match: (s) => s.label.includes('מכונה') },
-      { keywords: ['בעיה', 'תיאור בעיה', 'פרטי בעיה'], match: (s) => s.label.includes('בעיה') },
-      { keywords: ['פתרון', 'תיאור פתרון', 'פרטי פתרון'], match: (s) => s.label.includes('פתרון') },
-      { keywords: ['שעות', 'שעה'], match: (s) => s.label.includes('שעות') || s.ids.some((id) => id.toLowerCase().includes('hour') || id.toLowerCase().includes('time')) }
-    ];
+const categoryMatchers = [
+  { keywords: ['לקוח', 'ספק', 'מכונה'], match: (s) => s.includes('לקוח') || s.includes('ספק') || s.includes('מכונה') },
+  { keywords: ['תיאור', 'תקלה', 'עבודה'], match: (s) => s.includes('תיאור') || s.includes('תקלה') || s.includes('עבודה') },
+  { keywords: ['חלקים', 'חלפים'], match: (s) => s.includes('חלק') },
+  { keywords: ['הערות', 'סיכום'], match: (s) => s.includes('הער') || s.includes('סיכום') },
+  { keywords: ['שעות', 'זמן'], match: (s) => s.includes('שע') || s.includes('זמן') }
+];
 
-    function findStepByCategoryText(text) {
-      const clean = text.trim();
-      for (const entry of categoryMatchers) {
-        if (entry.keywords.some((k) => clean.includes(k))) {
-          const found = activeSteps.find((s) => entry.match(s));
-          if (found) return found;
-        }
+function findStepByCategoryText(text) {
+  const clean = text.trim();
+  for (const entry of categoryMatchers) {
+    if (entry.keywords.some((k) => clean.includes(k))) {
+      const found = activeSteps.find((s) => entry.match(s));
+      if (found) return found;
+    }
+  }
+  return activeSteps.find((s) => s.includes(clean)) || null;
+}
+
+function setWaitingForCategory(message, announce = false) {
+  mode = 'choose_category';
+  currentStep = null;
+  if (prevHighlighted) {
+    prevHighlighted.style.outline = '';
+    prevHighlighted = null;
+  }
+  stepLabel.textContent = 'שם לקוח';
+  promptEl.textContent = message || 'מה למלא בשם לקוח?';
+  if (announce && promptEl.textContent) speak(promptEl.textContent);
+}
+
+function focusStep(step, announce = false) {
+  if (!step) {
+    setWaitingForCategory('מה למלא בשם לקוח?', announce);
+    return;
+  }
+  mode = 'fill_field';
+  currentStep = step;
+  if (prevHighlighted) {
+    prevHighlighted.style.outline = '';
+  }
+  const el = findStepElement(step.id);
+  stepLabel.textContent = step.label;
+  if (el) {
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.style.outline = '2px solid #1880d8';
+    prevHighlighted = el;
+  }
+  promptEl.textContent = step.manualDefault || `מה למלא ב${step.label}?`;
+  if (announce && promptEl.textContent) speak(promptEl.textContent);
+}
+
+function triggerActionCommand(cleanText) {
+  if (cleanText === 'הבא' || cleanText.includes('שדה הבא') || cleanText.includes('השדה הבא')) {
+    const buttons = Array.from(document.querySelectorAll('button, [role="button"]'));
+    const nextBtn = buttons.find((b) => (b.textContent || '').trim() === 'הבא');
+    if (nextBtn) nextBtn.click();
+    setWaitingForCategory('מה למלא בשם לקוח?', true);
+    return true;
+  }
+  if (cleanText === 'שלח' || cleanText.includes('שלח דוח')) {
+    const buttons = Array.from(document.querySelectorAll('button, [role="button"]'));
+    const sendBtn = buttons.find((b) => (b.textContent || '').trim().includes('שלח'));
+    if (sendBtn) sendBtn.click();
+    return true;
+  }
+  if (cleanText.includes('דוח חדש') || cleanText.includes('חדש')) {
+    if (typeof newBtn !== 'undefined' && newBtn) newBtn.click();
+    setWaitingForCategory('מה למלא בשם לקוח?', true);
+    return true;
+  }
+  return false;
+}
+
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+recognition = null;
+
+if (SpeechRec) {
+  recognition = new SpeechRec();
+  recognition.lang = 'he-IL';
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+
+  recognition.onresult = (event) => {
+    const spoken = (event.results?.[0]?.[0]?.transcript || '').trim();
+    if (!spoken) return;
+    const clean = spoken.replace(/[.,!?]+$/g, '').trim();
+
+    if (triggerActionCommand(clean)) return;
+
+    if (mode === 'choose_category') {
+      const matched = findStepByCategoryText(clean);
+      if (matched) {
+        focusStep(matched, true);
+      } else {
+        setWaitingForCategory(`לא זיהיתי "${clean}". אמור "שם לקוח", "שדה הבא" או "שלח"`, true);
       }
-      return activeSteps.find((s) => clean.includes(s.label)) || null;
+      return;
     }
 
-    function setWaitingForCategory(message, announce = false) {
-      mode = 'choose_category';
-      currentStep = null;
-      if (prevHighlighted) {
-        prevHighlighted.style.outline = '';
-        prevHighlighted = null;
-      }
-      stepLabel.textContent = 'שם לקוח';
-      promptEl.textContent = message || 'מה למלא בשם לקוח? (או אמור קטגוריה / שליחה / דוח חדש)';
-      if (announce && promptEl.textContent) speak(promptEl.textContent);
+    if (mode === 'fill_field' && currentStep) {
+      fillCurrentStep(spoken);
     }
-
-    function focusStep(step, announce = true) {
-      if (!step) {
-        setWaitingForCategory('מה למלא בשם לקוח?', announce);
-        return;
-      }
-      mode = 'fill_field';
-      currentStep = step;
-      if (prevHighlighted) {
-        prevHighlighted.style.outline = '';
-      }
-      const el = findFieldElement(step.ids);
-      stepLabel.textContent = step.label;
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        el.style.outline = '2px solid #38bdf8';
-        prevHighlighted = el;
-      }
-      promptEl.textContent = step.manualDefault || `מה למלא ב${step.label}?`;
-      if (announce) speak(promptEl.textContent);
-    }
-
-    function triggerActionCommand(cleanText) {
-      if (cleanText === 'שליחה' || cleanText.includes('שלח דוח') || cleanText.includes('שליחת דוח')) {
-        const sendBtn = Array.from(document.querySelectorAll('button, [role="button"]'))
-          .find((b) => /שלח|שליחה|send/i.test((b.textContent || '').trim()));
-        if (sendBtn) sendBtn.click();
-        setWaitingForCategory('נשלח. אמור קטגוריה או "דוח חדש"', true);
-        return true;
-      }
-      if (cleanText === 'דוח חדש' || cleanText.includes('דוח חדש')) {
-        const newBtn = Array.from(document.querySelectorAll('button, [role="button"]'))
-          .find((b) => /דוח חדש|חדש|new/i.test((b.textContent || '').trim()));
-        if (newBtn) newBtn.click();
-        setWaitingForCategory('מה למלא בשם לקוח?', true);
-        return true;
-      }
-      return false;
-    }
-
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-     recognition = null;
-
-    if (SpeechRec) {
-      recognition = new SpeechRec();
-      recognition.lang = 'he-IL';
-      recognition.interimResults = false;
-      recognition.maxAlternatives = 1;
-
-      recognition.onresult = (event) => {
-        const spoken = (event.results?.[0]?.[0]?.transcript || '').trim();
-        if (!spoken) return;
-        const clean = spoken.replace(/[.,!?]+$/g, '').trim();
-
-        if (clean === 'הבא' || clean.endsWith(' הבא')) {
-          setWaitingForCategory('הקטגוריה הושלמה. אמור קטגוריה הבאה, "שליחה" או "דוח חדש"', true);
-          return;
-        }
-
-        if (triggerActionCommand(clean)) {
-          return;
-        }
-
+  };
+}
         if (mode === 'choose_category' || !currentStep) {
           const matchedStep = findStepByCategoryText(clean);
           if (matchedStep) {
