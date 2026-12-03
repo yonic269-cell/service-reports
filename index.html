@@ -1047,10 +1047,10 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   }
 
- bubble.style.resize = 'both';
-bubble.style.overflow = 'auto';
-bubble.style.minWidth = '270px';
-bubble.style.minHeight = '132px';
+bubble.style.resize = 'both';
+        bubble.style.overflow = 'hidden';
+        bubble.style.minWidth = '45px';
+        bubble.style.minHeight = '35px';
 
 let mode = 'choose_category'; // 'choose_category' | 'fill_field'
 let currentStep = activeSteps[0] || null;
