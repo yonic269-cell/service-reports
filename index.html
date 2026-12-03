@@ -1182,9 +1182,7 @@ if (SpeechRec) {
         talkBtn.textContent = 'דבר';
         promptEl.textContent = 'בעיה בזיהוי קולי. לחץ "דבר" ונסה שוב';
       };
-    } else {
-      talkBtn.disabled = true;
-    }
+   
 
     talkBtn.addEventListener('click', () => {
       if (!recognition) return;
