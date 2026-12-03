@@ -1159,16 +1159,7 @@ if (SpeechRec) {
     }
   };
 }
-        if (mode === 'choose_category' || !currentStep) {
-          const matchedStep = findStepByCategoryText(clean);
-          if (matchedStep) {
-            focusStep(matchedStep, true);
-          } else {
-            promptEl.textContent = `לא זוהתה קטגוריה ("${clean}"). אמור שם קטגוריה, "שליחה" או "דוח חדש"`;
-            speak('לא זיהיתי קטגוריה. נסה שוב.');
-          }
-          return;
-        }
+        
 
         const el = findFieldElement(currentStep.ids);
         if (el) {
