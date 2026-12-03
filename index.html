@@ -1210,19 +1210,16 @@ if (SpeechRec) {
           recognition.stop();
         }
       });
-      }
-    });
 
-    
-    skipBtn.addEventListener('click', () => {
-      setWaitingForCategory('ממתין לקטגוריה הבאה, "שליחה" או "דוח חדש"', false);
-    });
+      skipBtn.addEventListener('click', () => {
+        setWaitingForCategory('ממתין לקטגוריה הבאה. אמור "שליחה" או "דוח חדש".', false);
+      });
 
-    setWaitingForCategory('לחץ "דבר" ואמור איזו קטגוריה למלא', false);
-  window.addEventListener('DOMContentLoaded', () => {
-    focusCurrentStep(false);
-  });
-})();
+      setWaitingForCategory('לחץ "דבר" ואמור איזו קטגוריה למלא.', false);
+      window.addEventListener('DOMContentLoaded', () => {
+        focusCurrentStep(false);
+      });
+    })();
     (function initMinorTwoCornerResize() {
   const bubble = document.getElementById('miniVoiceBubble');
   if (!bubble) return;
