@@ -1040,84 +1040,157 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  function focusCurrentStep(announce = true) {
-    if (prevHighlighted) {
-      prevHighlighted.style.outline = '';
+  let mode = 'choose_category'; // 'choose_category' | 'fill_field'
+    let currentStep = null;
+
+    const categoryMatchers = [
+      { keywords: ['לקוח', 'שם לקוח'], match: (s) => s.label.includes('לקוח') },
+      { keywords: ['ספק'], match: (s) => s.label.includes('ספק') },
+      { keywords: ['כתובת אתר', 'אתר'], match: (s) => s.label.includes('כתובת אתר') },
+      { keywords: ['כתובת'], match: (s) => s.label === 'כתובת' || s.label.includes('כתובת') },
+      { keywords: ['איש קשר', 'מייל', 'אימייל', 'איש קשר למייל'], match: (s) => s.label.includes('איש קשר') || s.ids.some((id) => id.toLowerCase().includes('contact') || id.toLowerCase().includes('email')) },
+      { keywords: ['מכונה', 'סוג מכונה'], match: (s) => s.label.includes('מכונה') },
+      { keywords: ['בעיה', 'תיאור בעיה', 'פרטי בעיה'], match: (s) => s.label.includes('בעיה') },
+      { keywords: ['פתרון', 'תיאור פתרון', 'פרטי פתרון'], match: (s) => s.label.includes('פתרון') },
+      { keywords: ['שעות', 'שעה'], match: (s) => s.label.includes('שעות') || s.ids.some((id) => id.toLowerCase().includes('hour') || id.toLowerCase().includes('time')) }
+    ];
+
+    function findStepByCategoryText(text) {
+      const clean = text.trim();
+      for (const entry of categoryMatchers) {
+        if (entry.keywords.some((k) => clean.includes(k))) {
+          const found = activeSteps.find((s) => entry.match(s));
+          if (found) return found;
+        }
+      }
+      return activeSteps.find((s) => clean.includes(s.label)) || null;
     }
-    const step = activeSteps[stepIndex];
-    const el = findFieldElement(step.ids);
-    titleEl.textContent = step.label;
 
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      el.style.outline = '2px solid #38bdf8';
-      prevHighlighted = el;
+    function setWaitingForCategory(message, announce = false) {
+      mode = 'choose_category';
+      currentStep = null;
+      if (prevHighlighted) {
+        prevHighlighted.style.outline = '';
+        prevHighlighted = null;
+      }
+      stepLabel.textContent = 'בחירת קטגוריה';
+      promptEl.textContent = message || 'אמור איזו קטגוריה למלא, או "שליחה" / "דוח חדש"';
+      if (announce && promptEl.textContent) speak(promptEl.textContent);
     }
 
-    promptEl.textContent = step.manualDefault
-      ? 'ידני — הקלד או לחץ הבא'
-      : `מה למלא ב${step.label}?`;
-
-    if (announce) speak(`אני בקוביית ${step.label}, מה למלא?`);
-  }
-
-  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let recognition = null;
-
-  if (SpeechRec) {
-    recognition = new SpeechRec();
-    recognition.lang = 'he-IL';
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
-
-    recognition.onresult = (event) => {
-      const spoken = event.results[0][0].transcript.trim();
-      const step = activeSteps[stepIndex];
+    function focusStep(step, announce = true) {
+      if (!step) {
+        setWaitingForCategory('אמור איזו קטגוריה למלא', announce);
+        return;
+      }
+      mode = 'fill_field';
+      currentStep = step;
+      if (prevHighlighted) {
+        prevHighlighted.style.outline = '';
+      }
       const el = findFieldElement(step.ids);
-      if (el && spoken) {
-        el.value = spoken;
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        el.dispatchEvent(new Event('change', { bubbles: true }));
+      stepLabel.textContent = step.label;
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.style.outline = '2px solid #38bdf8';
+        prevHighlighted = el;
       }
-      if (stepIndex < activeSteps.length - 1) {
-        stepIndex++;
-        focusCurrentStep(true);
-      } else {
-        promptEl.textContent = 'סיימנו. בדוק ושלח ידנית';
-        speak('סיימנו לעבור על הקוביות');
-      }
-    };
-
-    recognition.onend = () => {
-      isRecording = false;
-      talkBtn.textContent = 'דבר';
-    };
-
-    recognition.onerror = () => {
-      isRecording = false;
-      talkBtn.textContent = 'דבר';
-      promptEl.textContent = 'נסה שוב או לחץ הבא';
-    };
-  } else {
-    talkBtn.disabled = true;
-  }
-
-  talkBtn.addEventListener('click', () => {
-    if (!recognition) return;
-    if (!isRecording) {
-      isRecording = true;
-      talkBtn.textContent = '...';
-      recognition.start();
-    } else {
-      recognition.stop();
+      promptEl.textContent = step.manualDefault || `אמור תוכן עבור "${step.label}" או "הבא" לסיום`;
+      if (announce) speak(`ממלא ${step.label}. מה לכתוב?`);
     }
-  });
 
-  skipBtn.addEventListener('click', () => {
-    stepIndex = stepIndex < activeSteps.length - 1 ? stepIndex + 1 : 0;
-    focusCurrentStep(true);
-  });
+    function triggerActionCommand(cleanText) {
+      if (cleanText === 'שליחה' || cleanText.includes('שלח דוח') || cleanText.includes('שליחת דוח')) {
+        const sendBtn = Array.from(document.querySelectorAll('button, [role="button"]'))
+          .find((b) => /שלח|שליחה|send/i.test((b.textContent || '').trim()));
+        if (sendBtn) sendBtn.click();
+        setWaitingForCategory('בוצעה פקודת שליחה. אמור קטגוריה או "דוח חדש"', true);
+        return true;
+      }
+      if (cleanText === 'דוח חדש' || cleanText.includes('דוח חדש')) {
+        const newBtn = Array.from(document.querySelectorAll('button, [role="button"]'))
+          .find((b) => /דוח חדש|חדש|new/i.test((b.textContent || '').trim()));
+        if (newBtn) newBtn.click();
+        setWaitingForCategory('נפתח דוח חדש. אמור איזו קטגוריה למלא', true);
+        return true;
+      }
+      return false;
+    }
 
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+
+    if (SpeechRec) {
+      recognition = new SpeechRec();
+      recognition.lang = 'he-IL';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      recognition.onresult = (event) => {
+        const spoken = (event.results?.[0]?.[0]?.transcript || '').trim();
+        if (!spoken) return;
+        const clean = spoken.replace(/[.,!?]+$/g, '').trim();
+
+        if (clean === 'הבא' || clean.endsWith(' הבא')) {
+          setWaitingForCategory('הקטגוריה הושלמה. אמור איזו קטגוריה הבאה, "שליחה" או "דוח חדש"', true);
+          return;
+        }
+
+        if (triggerActionCommand(clean)) {
+          return;
+        }
+
+        if (mode === 'choose_category' || !currentStep) {
+          const matchedStep = findStepByCategoryText(clean);
+          if (matchedStep) {
+            focusStep(matchedStep, true);
+          } else {
+            promptEl.textContent = `לא זוהתה קטגוריה ("${clean}"). אמור שם קטגוריה, "שליחה" או "דוח חדש"`;
+            speak('לא זיהיתי קטגוריה. נסה שוב.');
+          }
+          return;
+        }
+
+        const el = findFieldElement(currentStep.ids);
+        if (el) {
+          const nextVal = el.value ? `${el.value} ${spoken}` : spoken;
+          el.value = nextVal;
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+          promptEl.textContent = `נרשם ב"${currentStep.label}". המשך לדבר או אמור "הבא"`;
+        }
+      };
+
+      recognition.onend = () => {
+        isRecording = false;
+        talkBtn.textContent = 'דבר';
+      };
+
+      recognition.onerror = () => {
+        isRecording = false;
+        talkBtn.textContent = 'דבר';
+        promptEl.textContent = 'בעיה בזיהוי קולי. לחץ "דבר" ונסה שוב';
+      };
+    } else {
+      talkBtn.disabled = true;
+    }
+
+    talkBtn.addEventListener('click', () => {
+      if (!recognition) return;
+      if (!isRecording) {
+        isRecording = true;
+        talkBtn.textContent = '...';
+        recognition.start();
+      } else {
+        recognition.stop();
+      }
+    });
+
+    skipBtn.addEventListener('click', () => {
+      setWaitingForCategory('ממתין לקטגוריה הבאה, "שליחה" או "דוח חדש"', false);
+    });
+
+    setWaitingForCategory('לחץ "דבר" ואמור איזו קטגוריה למלא', false);
   window.addEventListener('DOMContentLoaded', () => {
     focusCurrentStep(false);
   });
