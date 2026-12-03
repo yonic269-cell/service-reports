@@ -1172,9 +1172,7 @@ if (SpeechRec) {
           el.dispatchEvent(new Event('change', { bubbles: true }));
           promptEl.textContent = `נרשם ב${currentStep.label}. המשך לדבר או אמור "הבא"`;
         }
-      };
-
-      recognition.onend = () => {
+           recognition.onend = () => {
         isRecording = false;
         talkBtn.textContent = 'דבר';
       };
