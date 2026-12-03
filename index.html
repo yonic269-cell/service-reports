@@ -1172,31 +1172,44 @@ if (SpeechRec) {
 
         const el = findFieldElement(currentStep.ids);
         if (el) {
-          const nextVal = el.value ? `${el.value} ${spoken}` : spoken;
-          el.value = nextVal;
-          el.dispatchEvent(new Event('input', { bubbles: true }));
-          el.dispatchEvent(new Event('change', { bubbles: true }));
-          promptEl.textContent = `נרשם ב${currentStep.label}. המשך לדבר או אמור "הבא"`;
-        }
-           recognition.onend = () => {
+         const nextVal = spoken;
+        el.value = nextVal;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+        promptEl.textContent = `מולא ${currentStep.label}. המשך לדבר או אמור "הבא".`;
+      }
+
+      recognition.onend = () => {
         isRecording = false;
         talkBtn.textContent = 'דבר';
       };
 
-      recognition.onerror = () => {
+      recognition.onerror = (event) => {
         isRecording = false;
         talkBtn.textContent = 'דבר';
-        promptEl.textContent = 'בעיה בזיהוי קולי. לחץ "דבר" ונסה שוב';
+        const errCode = event && event.error ? event.error : 'unknown';
+        promptEl.textContent = `שגיאת מיקרופון (${errCode}). בדוק הרשאת מיקרופון / HTTPS.`;
       };
-   
-    talkBtn.addEventListener('click', () => {
-      if (!recognition) return;
-      if (!isRecording) {
-        isRecording = true;
-        talkBtn.textContent = '...';
-        recognition.start();
-      } else {
-        recognition.stop();
+
+      talkBtn.addEventListener('click', () => {
+        if (!recognition) {
+          promptEl.textContent = 'הדפדפן לא תומך בזיהוי קולי.';
+          return;
+        }
+        if (!isRecording) {
+          try {
+            isRecording = true;
+            talkBtn.textContent = '...';
+            recognition.start();
+          } catch (e) {
+            isRecording = false;
+            talkBtn.textContent = 'דבר';
+            promptEl.textContent = 'לא ניתן להפעיל מיקרופון כעת.';
+          }
+        } else {
+          recognition.stop();
+        }
+      });
       }
     });
 
