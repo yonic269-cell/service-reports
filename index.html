@@ -1187,18 +1187,21 @@ if (SpeechRec) {
       promptEl.textContent = 'NO_RECOGNITION';
       return;
     }
-            isRecording = true;
-            talkBtn.textContent = '...';
-            recognition.start();
-          } catch (e) {
-            isRecording = false;
-            talkBtn.textContent = 'דבר';
-            promptEl.textContent = 'לא ניתן להפעיל מיקרופון כעת.';
-          }
-        } else {
-          recognition.stop();
-        }
-      });
+
+    if (!isRecording) {
+      try {
+        isRecording = true;
+        talkBtn.textContent = '...';
+        recognition.start();
+      } catch (e) {
+        isRecording = false;
+        talkBtn.textContent = 'דבר';
+        promptEl.textContent = 'לא ניתן להפעיל מיקרופון כעת.';
+      }
+    } else {
+      recognition.stop();
+    }
+  });
 
       skipBtn.addEventListener('click', () => {
         setWaitingForCategory('ממתין לקטגוריה הבאה. אמור "שליחה" או "דוח חדש".', false);
