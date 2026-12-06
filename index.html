@@ -1137,33 +1137,39 @@ if (SpeechRec) {
   recognition.interimResults = false;
   recognition.maxAlternatives = 1;
 
-  recognition.onresult = (event) => {
-    const spoken = (event.results?.[0]?.[0]?.transcript || '').trim();
-    if (!spoken) return;
-    const clean = spoken.replace(/[.,!?]+$/g, '').trim();
+ recognition.onresult = (event) => {
+  const spoken = (event.results?.[0]?.[0]?.transcript || '').trim();
+  if (!spoken) return;
+  const clean = spoken.replace(/[.,!?]+$/g, '').trim();
 
-    if (triggerActionCommand(clean)) return;
+  if (clean === 'הבא' || clean.includes('הבא')) {
+    setWaitingForCategory('אמור שם קטגוריה (למשל "פרטי לקוח") או "שלח"', true);
+    return;
+  }
 
-    if (mode === 'choose_category') {
-      const matched = findStepByCategoryText(clean);
-      if (matched) {
-        focusStep(matched, true);
-      } else {
-        setWaitingForCategory(`לא זיהיתי "${clean}". אמור "שם לקוח", "שדה הבא" או "שלח"`, true);
-      }
-      return;
+  if (triggerActionCommand(clean)) return;
+
+  if (mode === 'choose_category') {
+    const matched = findStepByCategoryText(clean);
+    if (matched) {
+      focusStep(matched, true);
+    } else {
+      setWaitingForCategory(`לא זיהיתי "${clean}". אמור שם קטגוריה או "הבא"`, true);
     }
+    return;
+  }
 
-    if (mode === 'fill_field' && currentStep) {
-      fillCurrentStep(spoken);
-    }
-  };
+  if (mode === 'fill_field' && currentStep) {
+    fillCurrentStep(spoken);
+ const el = findFieldElement(currentStep.id);
+if (el) {
+  const prevVal = (el.value || '').trim();
+  const nextVal = prevVal ? `${prevVal} ${spoken}` : spoken;
+  el.value = nextVal;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+  promptEl.textContent = `${currentStep.label}: המשך לדבר או אמור "הבא".`;
 }
-        
-
-        const el = findFieldElement(currentStep.ids);
-        if (el) {
-         const nextVal = el.value || '';
         el.value = nextVal;
         el.dispatchEvent(new Event('input', { bubbles: true }));
         el.dispatchEvent(new Event('change', { bubbles: true }));
