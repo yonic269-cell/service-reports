@@ -1163,18 +1163,7 @@ if (SpeechRec) {
     fillCurrentStep(spoken);
   }
 };
-```[cite: 3, 4]
 
-### צעדים לביצוע
-
-1. הדבק את הקוד שלמעלה במקום `recognition.onresult` ב-`index.html`[cite: 3, 4].
-2. השאר את הקטע השני (`fillCurrentStep`) כפי שהוא[cite: 2].
-3. לחץ **Commit changes** ורענן את הדף עם `Ctrl+Shift+R`.
-
-אחרי השמירה, האם הבועה מופיעה על המסך?
-
-  if (mode === 'fill_field' && currentStep) {
-    fillCurrentStep(spoken);
  const el = findFieldElement(currentStep.id);
 if (el) {
   const prevVal = (el.value || '').trim();
@@ -1184,11 +1173,7 @@ if (el) {
   el.dispatchEvent(new Event('change', { bubbles: true }));
   promptEl.textContent = `${currentStep.label}: המשך לדבר או אמור "הבא".`;
 }
-        el.value = nextVal;
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        el.dispatchEvent(new Event('change', { bubbles: true }));
-        promptEl.textContent = `מולא ${currentStep.label}. המשך לדבר או אמור "הבא".`;
-      }
+       
 
       recognition.onend = () => {
         isRecording = false;
