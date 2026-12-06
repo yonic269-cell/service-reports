@@ -1183,6 +1183,7 @@ if (SpeechRec) {
       };
 
       talkBtn.addEventListener('click', () => {
+        promptEl.textContent = 'CLICK_OK';
         if (!recognition) {
       promptEl.textContent = 'NO_RECOGNITION';
       return;
