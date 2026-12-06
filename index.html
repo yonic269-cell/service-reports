@@ -1177,7 +1177,10 @@ if (SpeechRec) {
 
       recognition.onerror = (event) => {
         isRecording = false;
-        talkBtn.textContent = 'דבר';
+        if (!recognition) {
+          promptEl.textContent = 'NO_RECOGNITION';
+          return;
+        }
         const errCode = event && event.error ? event.error : 'unknown';
         promptEl.textContent = `שגיאת מיקרופון (${errCode}). בדוק הרשאת מיקרופון / HTTPS.`;
       };
