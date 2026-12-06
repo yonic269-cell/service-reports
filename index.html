@@ -1142,7 +1142,7 @@ if (SpeechRec) {
   if (!spoken) return;
   const clean = spoken.replace(/[.,!?]+$/g, '').trim();
 
-  if (clean === 'הבא' || clean.includes('הבא')) {
+  if (clean === 'הבא') {
     setWaitingForCategory('אמור שם קטגוריה (למשל "פרטי לקוח") או "שלח"', true);
     return;
   }
@@ -1158,6 +1158,20 @@ if (SpeechRec) {
     }
     return;
   }
+
+  if (mode === 'fill_field' && currentStep) {
+    fillCurrentStep(spoken);
+  }
+};
+```[cite: 3, 4]
+
+### צעדים לביצוע
+
+1. הדבק את הקוד שלמעלה במקום `recognition.onresult` ב-`index.html`[cite: 3, 4].
+2. השאר את הקטע השני (`fillCurrentStep`) כפי שהוא[cite: 2].
+3. לחץ **Commit changes** ורענן את הדף עם `Ctrl+Shift+R`.
+
+אחרי השמירה, האם הבועה מופיעה על המסך?
 
   if (mode === 'fill_field' && currentStep) {
     fillCurrentStep(spoken);
