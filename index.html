@@ -1163,7 +1163,7 @@ if (SpeechRec) {
 
         const el = findFieldElement(currentStep.ids);
         if (el) {
-         const nextVal = spoken;
+         const nextVal = el.value || '';
         el.value = nextVal;
         el.dispatchEvent(new Event('input', { bubbles: true }));
         el.dispatchEvent(new Event('change', { bubbles: true }));
