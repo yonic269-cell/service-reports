@@ -1175,39 +1175,56 @@ if (el) {
 }
        
 
-      recognition.onend = () => {
-        isRecording = false;
-        talkBtn.textContent = 'דבר';
-      };
+     let manualStop = false;
 
-      recognition.onerror = (event) => {
-        isRecording = false;
-        
-        const errCode = event && event.error ? event.error : 'unknown';
-        promptEl.textContent = `שגיאת מיקרופון (${errCode}). בדוק הרשאת מיקרופון / HTTPS.`;
-      };
+        recognition.onend = () => {
+          if (isRecording && !manualStop) {
+            try {
+              recognition.start();
+              return;
+            } catch (e) {}
+          }
+          isRecording = false;
+          manualStop = false;
+          talkBtn.textContent = 'דבר';
+        };
 
-      talkBtn.addEventListener('click', () => {
-        promptEl.textContent = 'CLICK_OK';
-        if (!recognition) {
-      promptEl.textContent = 'NO_RECOGNITION';
-      return;
-    }
+        recognition.onerror = (event) => {
+          const errCode = event && event.error ? event.error : 'unknown';
+          if (errCode === 'no-speech') {
+            return;
+          }
+          isRecording = false;
+          manualStop = false;
+          talkBtn.textContent = 'דבר';
+          promptEl.textContent = `שגיאת מיקרופון (${errCode}). בדוק הרשאת מיקרופון / HTTPS.`;
+        };
 
-    if (!isRecording) {
-      try {
-        isRecording = true;
-        talkBtn.textContent = '...';
-        recognition.start();
-      } catch (e) {
-        isRecording = false;
-        talkBtn.textContent = 'דבר';
-        promptEl.textContent = 'לא ניתן להפעיל מיקרופון כעת.';
-      }
-    } else {
-      recognition.stop();
-    }
-  });
+        talkBtn.addEventListener('click', () => {
+          promptEl.textContent = 'CLICK_OK';
+          if (!recognition) {
+            promptEl.textContent = 'NO_RECOGNITION';
+            return;
+          }
+          if (!isRecording) {
+            try {
+              manualStop = false;
+              isRecording = true;
+              talkBtn.textContent = '...';
+              recognition.start();
+            } catch (e) {
+              isRecording = false;
+              manualStop = false;
+              talkBtn.textContent = 'דבר';
+              promptEl.textContent = 'לא ניתן להפעיל מיקרופון כעת.';
+            }
+          } else {
+            manualStop = true;
+            isRecording = false;
+            talkBtn.textContent = 'דבר';
+            recognition.stop();
+          }
+        });
 
       skipBtn.addEventListener('click', () => {
        
