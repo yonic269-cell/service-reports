@@ -1137,97 +1137,82 @@ if (SpeechRec) {
   recognition.interimResults = false;
   recognition.maxAlternatives = 1;
 
- recognition.onresult = (event) => {
-  const spoken = (event.results?.[0]?.[0]?.transcript || '').trim();
-  if (!spoken) return;
-  const clean = spoken.replace(/[.,!?]+$/g, '').trim();
+  recognition.onresult = (event) => {
+    const spoken = (event.results?.[0]?.[0]?.transcript || '').trim();
+    if (!spoken) return;
+    const clean = spoken.replace(/[.,!?]+$/g, '').trim();
 
-  if (clean === 'הבא') {
-    setWaitingForCategory('אמור שם קטגוריה (למשל "פרטי לקוח") או "שלח"', true);
-    return;
-  }
+    if (triggerActionCommand(clean)) return;
 
-  if (triggerActionCommand(clean)) return;
-
-  if (mode === 'choose_category') {
-    const matched = findStepByCategoryText(clean);
-    if (matched) {
-      focusStep(matched, true);
-    } else {
-      setWaitingForCategory(`לא זיהיתי "${clean}". אמור שם קטגוריה או "הבא"`, true);
+    if (mode === 'choose_category') {
+      const matched = findStepByCategoryText(clean);
+      if (matched) {
+        focusStep(matched, true);
+      } else {
+        setWaitingForCategory(`לא זיהיתי "${clean}". אמור "שם לקוח", "שדה הבא" או "שלח"`, true);
+      }
+      return;
     }
-    return;
-  }
 
-  if (mode === 'fill_field' && currentStep) {
-    fillCurrentStep(spoken);
-  }
-};
-
- const el = findFieldElement(currentStep.id);
-if (el) {
-  const prevVal = (el.value || '').trim();
-  const nextVal = prevVal ? `${prevVal} ${spoken}` : spoken;
-  el.value = nextVal;
-  el.dispatchEvent(new Event('input', { bubbles: true }));
-  el.dispatchEvent(new Event('change', { bubbles: true }));
-  promptEl.textContent = `${currentStep.label}: המשך לדבר או אמור "הבא".`;
+    if (mode === 'fill_field' && currentStep) {
+      fillCurrentStep(spoken);
+    }
+  };
 }
-       
+        
 
-     let manualStop = false;
+        const el = findFieldElement(currentStep.ids);
+        if (el) {
+         const nextVal = el.value || '';
+        el.value = nextVal;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+        promptEl.textContent = `מולא ${currentStep.label}. המשך לדבר או אמור "הבא".`;
+      }
 
-        recognition.onend = () => {
-          if (isRecording && !manualStop) {
-            try {
-              recognition.start();
-              return;
-            } catch (e) {}
-          }
-          isRecording = false;
-          manualStop = false;
-          talkBtn.textContent = 'דבר';
-        };
+      recognition.onend = () => {
+        isRecording = false;
+        talkBtn.textContent = 'דבר';
+      };
 
-        recognition.onerror = (event) => {
-          const errCode = event && event.error ? event.error : 'unknown';
-          if (errCode === 'no-speech') {
-            return;
-          }
-          isRecording = false;
-          manualStop = false;
-          talkBtn.textContent = 'דבר';
-          promptEl.textContent = `שגיאת מיקרופון (${errCode}). בדוק הרשאת מיקרופון / HTTPS.`;
-        };
+      recognition.onerror = (event) => {
+        isRecording = false;
+        
+        const errCode = event && event.error ? event.error : 'unknown';
+        promptEl.textContent = `שגיאת מיקרופון (${errCode}). בדוק הרשאת מיקרופון / HTTPS.`;
+      };
 
-        talkBtn.addEventListener('click', () => {
-          promptEl.textContent = 'CLICK_OK';
-          if (!recognition) {
-            promptEl.textContent = 'NO_RECOGNITION';
-            return;
-          }
-          if (!isRecording) {
-            try {
-              manualStop = false;
-              isRecording = true;
-              talkBtn.textContent = '...';
-              recognition.start();
-            } catch (e) {
-              isRecording = false;
-              manualStop = false;
-              talkBtn.textContent = 'דבר';
-              promptEl.textContent = 'לא ניתן להפעיל מיקרופון כעת.';
-            }
-          } else {
-            manualStop = true;
-            isRecording = false;
-            talkBtn.textContent = 'דבר';
-            recognition.stop();
-          }
-        });
+      talkBtn.addEventListener('click', () => {
+        promptEl.textContent = 'CLICK_OK';
+        if (!recognition) {
+      promptEl.textContent = 'NO_RECOGNITION';
+      return;
+    }
+
+    if (!isRecording) {
+      try {
+        isRecording = true;
+        talkBtn.textContent = '...';
+        recognition.start();
+      } catch (e) {
+        isRecording = false;
+        talkBtn.textContent = 'דבר';
+        promptEl.textContent = 'לא ניתן להפעיל מיקרופון כעת.';
+      }
+    } else {
+      recognition.stop();
+    }
+  });
 
       skipBtn.addEventListener('click', () => {
-       
+        setWaitingForCategory('ממתין לקטגוריה הבאה. אמור "שליחה" או "דוח חדש".', false);
+      });
+
+      setWaitingForCategory('לחץ "דבר" ואמור איזו קטגוריה למלא.', false);
+      window.addEventListener('DOMContentLoaded', () => {
+        focusCurrentStep(false);
+      });
+    })();
     (function initMinorTwoCornerResize() {
   const bubble = document.getElementById('miniVoiceBubble');
   if (!bubble) return;
@@ -1331,9 +1316,7 @@ if (el) {
       top: Math.round(rect.top)
     }));
   });
-      })();
-});
-
+})();
  (function initModalEmails() {
   const bEl = document.getElementById('backupDriveEmailInput');
   const sEl = document.getElementById('senderReportEmailInput');
