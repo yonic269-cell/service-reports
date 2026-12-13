@@ -1,7 +1,7 @@
 /* Service Worker: עבודה בלי אינטרנט. הקובץ חייב לשבת באותה תיקייה של index.html */
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE = 'yoni-service-' + VERSION;
-const LOCAL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
+const LOCAL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-192.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 const LIBS = [
   'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
