@@ -312,6 +312,16 @@
   .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
   .tab-btn.active { background: #0f172a; }
   .auto-only { display: none; }
+  .sign-btn { background: #7c3aed !important; color: #fff !important; }
+  html.sign-mode .toolbar, html.sign-mode #miniVoiceBubble, html.sign-mode #bkBanner, html.sign-mode #settingsModal, html.sign-mode .page button:not(.sig-client-clear), html.sign-mode .page input[type=file], html.sign-mode .page label.photo-add { display: none !important; }
+  html.sign-mode .page * { pointer-events: none; }
+  html.sign-mode #sigClient, html.sign-mode .sig-client-clear { pointer-events: auto !important; }
+  html.sign-mode body { padding-bottom: 90px; }
+  #signBar { position: fixed; bottom: 0; left: 0; right: 0; z-index: 9000; background: #0f172a; color: #fff; padding: 10px 12px; display: flex; gap: 10px; align-items: center; justify-content: space-between; box-shadow: 0 -2px 10px rgba(0,0,0,.3); }
+  #signBar button { background: #16a34a; color: #fff; border: none; border-radius: 8px; padding: 12px 16px; font-size: 16px; font-weight: 700; white-space: nowrap; }
+  #signBar button:disabled { background: #475569; }
+  #signMsg { font-size: 14px; line-height: 1.4; }
+  .sign-done { text-align: center; padding: 60px 20px; font-family: inherit; direction: rtl; }
   body.cloud-on .auto-only { display: inline-block; }
   .tab-panel { display: none; }
   .tab-panel.active { display: block; }
@@ -345,6 +355,17 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script>
+/* קישור חתימה מרחוק: במצב הזה אין שום כתיבה לנתונים של המכשיר (אחסון זמני בזיכרון בלבד) */
+(function () { try {
+  var q = new URLSearchParams(location.search); if (!q.get('sign')) return;
+  window.SIGN_MODE = { token: q.get('sign'), url: q.get('s') || '' };
+  var m = {}, shim = { getItem: function (k) { return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null; }, setItem: function (k, v) { m[k] = String(v); }, removeItem: function (k) { delete m[k]; }, clear: function () { m = {}; }, key: function (i) { return Object.keys(m)[i] || null; } };
+  Object.defineProperty(shim, 'length', { get: function () { return Object.keys(m).length; } });
+  Object.defineProperty(window, 'localStorage', { value: shim, configurable: true });
+  document.documentElement.classList.add('sign-mode');
+} catch (e) {} })();
+</script>
 </head>
 <body>
 
@@ -357,7 +378,8 @@
     <button type="button" onclick="sendWhatsApp()">וואטסאפ</button>
     <button type="button" class="secondary" onclick="copySummary()">העתק סיכום</button>
     <button type="button" class="secondary" onclick="window.print()">הדפסה / שמירת PDF</button>
-    <button type="button" class="warn" onclick="sendEmail()">אשר ושלח ח"ח חתום</button>
+    <button type="button" class="sign-btn" onclick="signRequest()">שלח לחתימה מרחוק</button>
+    <button type="button" class="warn" onclick="sendEmail()">שלח דוח</button>
   </div>
 </div>
 
@@ -531,7 +553,7 @@
       <div>
         <div style="font-size:13px;font-weight:600;margin-bottom:6px;">חתימת הלקוח / מאשר העבודה</div>
         <canvas id="sigClient" class="sig"></canvas>
-        <button type="button" class="secondary no-print" style="margin-top:6px;" onclick="clearSig('sigClient')">נקה חתימה</button>
+        <button type="button" class="secondary no-print sig-client-clear" style="margin-top:6px;" onclick="clearSig('sigClient')">נקה חתימה</button>
       </div>
     </div>
   </div>
@@ -553,6 +575,7 @@
     </div>
 
     <div id="archiveTab" class="tab-panel active">
+      <div id="signPending"></div>
       <div style="display:flex;gap:6px;margin-bottom:6px">
         <input type="search" id="archSearch" placeholder="חיפוש: מספר דוח, לקוח, תקלה, טיפול, חלק…" oninput="archSearchChanged()" style="flex:1" />
         <button type="button" class="secondary" onclick="archSearchClear()" style="width:auto">נקה</button>
@@ -579,6 +602,10 @@
           <label>עד תאריך</label>
           <input type="date" id="rangeTo" onchange="renderMonthly()" />
         </div>
+        <div class="field">
+          <label>לקוח</label>
+          <select id="rangeClient" onchange="rangeClientChanged()"><option value="">כל הלקוחות</option></select>
+        </div>
       </div>
       <div id="monthlySummary"></div>
       <label style="display:flex;align-items:center;gap:8px;margin:10px 0 8px;font-weight:600;cursor:pointer;">
@@ -586,9 +613,9 @@
       </label>
       <div id="monthlyList"></div>
       <div class="bulk-send">
-        <label for="bulkEmail" style="font-size:13px;font-weight:600;">מייל הספק</label>
+        <label for="bulkEmail" style="font-size:13px;font-weight:600;">מייל הנמען (נטען אוטומטית כשבוחרים לקוח שמור)</label>
         <div style="display:flex;gap:8px;">
-          <input type="email" id="bulkEmail" placeholder="supplier@company.com" style="flex:1;min-width:0;" />
+          <input type="email" id="bulkEmail" placeholder="name@company.com" style="flex:1;min-width:0;" />
           <button type="button" class="secondary" onclick="pickContact()">איש קשר מהטלפון</button>
         </div>
         <span id="contactNote" style="font-size:12px;color:#64748b;"></span>
@@ -1199,6 +1226,17 @@ function findStepByCategory(text) {
   return best;
 }
 
+function splitCategory(spoken) {
+  const t = String(spoken || '').replace(/^[\s"'״׳`.,!?]+/, '');
+  let best = null, bestK = '';
+  for (const step of activeSteps) {
+    for (const k of step.keywords) {
+      if ((t === k || t.startsWith(k + ' ')) && k.length > bestK.length) { best = step; bestK = k; }
+    }
+  }
+  return best ? { step: best, rest: t.slice(bestK.length).trim() } : null;
+}
+
 /* פקודות נחשבות רק כשזה כל מה שנאמר, כדי שמילה בתוך הכתבה לא תפעיל אותן */
 function matchCommand(text) {
   const c = norm(text);
@@ -1240,7 +1278,9 @@ function focusStep(step, announce = false) {
 function fillCurrentStep(spoken) {
   const el = currentStep && findFieldElement(currentStep.ids);
   if (!el) return;
-  const text = spoken.trim();
+  let text = spoken.trim();
+  if (currentStep.label && text.startsWith(currentStep.label + ' ')) text = text.slice(currentStep.label.length).trim(); /* לא מקלידים את שם הקטגוריה */
+  if (!text) return;
   el.value = el.value ? el.value.replace(/\s+$/, '') + ' ' + text : text;
   el.dispatchEvent(new Event('input', { bubbles: true }));
   el.dispatchEvent(new Event('change', { bubbles: true }));
@@ -1275,6 +1315,14 @@ function handleSpoken(spoken) {
       return;
     }
   }
+  /* שם קטגוריה בתחילת המשפט: עוברים אליה מיד (גם בלי "הבא"), והמשך המשפט הוא התוכן, בלי שם הקטגוריה עצמו */
+  const sp = splitCategory(spoken);
+  if (sp && (mode === 'choose_category' || sp.step !== currentStep)) {
+    focusStep(sp.step);
+    if (sp.rest) fillCurrentStep(sp.rest);
+    return;
+  }
+  if (mode === 'fill_field' && currentStep && norm(spoken) === currentStep.label) { promptEl.textContent = `מקשיב: ${currentStep.label}. אמור את התוכן.`; return; }
   if (mode === 'choose_category') {
     const matched = findStepByCategory(spoken);
     if (matched) focusStep(matched);
@@ -1535,9 +1583,9 @@ function clearDraft() {
   try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
 }
 
-function restoreDraft() {
-  let d = null;
-  try { d = JSON.parse(localStorage.getItem(DRAFT_KEY)); } catch (e) {}
+function restoreDraft(dArg) {
+  let d = dArg || null;
+  if (!d) try { d = JSON.parse(localStorage.getItem(DRAFT_KEY)); } catch (e) {}
   if (!d || !d.f) return;
   Object.entries(d.f).forEach(([id, v]) => { const el = document.getElementById(id); if (el) el.value = v; });
   document.querySelectorAll("#workTypes input").forEach((cb, i) => {
@@ -1599,7 +1647,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
 <div class="modal-backdrop" id="bulkModal">
   <div class="modal">
     <div class="modal-head">
-      <h2 id="bulkTitle">שליחת ריכוז לספק</h2>
+      <h2 id="bulkTitle">שליחת דוחות</h2>
       <button type="button" class="secondary" onclick="closeBulk()">סגור</button>
     </div>
     <div id="bulkInfo" style="font-size:13.5px;line-height:1.5;"></div>
@@ -1619,6 +1667,20 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
   </div>
 </div>
 
+<div class="modal-backdrop" id="signModal">
+  <div class="modal">
+    <div class="modal-head"><h2>קישור לחתימת הלקוח</h2><button type="button" class="secondary" onclick="signCloseModal()">סגור</button></div>
+    <div id="signInfo" style="font-size:13.5px;line-height:1.5;"></div>
+    <div class="send-actions">
+      <button type="button" class="success" onclick="signWhatsapp()">שלח בוואטסאפ</button>
+      <button type="button" class="success" id="signMailBtn" onclick="signMail()">שלח מייל אוטומטי</button>
+      <button type="button" class="secondary" onclick="signShare()">שתף קישור (אפליקציות אחרות)</button>
+      <button type="button" class="secondary" onclick="signCopy()">העתק קישור</button>
+    </div>
+    <p class="send-hint">אחרי שהלקוח חותם, הדוח החתום נשמר אוטומטית בדרייב (בתיקיית החודש), נכנס לארכיון ונשלח במייל ללקוח.</p>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="sendModal">
   <div class="modal">
     <div class="modal-head">
@@ -1633,8 +1695,8 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
       <button type="button" class="secondary" onclick="emailPdf()">מייל ללקוח (תוכנת מייל)</button>
       <button type="button" class="secondary" onclick="gmailPdf()">מייל ללקוח (Gmail באתר)</button>
       <button type="button" class="secondary" onclick="whatsappPdf()">וואטסאפ</button>
-      <button type="button" class="success auto-only" onclick="reportAutoMail()">שלח מייל אוטומטי ללקוח</button>
-      <button type="button" class="success" onclick="confirmSent()">✔ הדו"ח נשלח — שמור בארכיון</button>
+      <button type="button" class="success" onclick="sendReportAuto()">שלח דוח</button>
+      <button type="button" class="secondary" onclick="confirmSent()">שלחתי בדרך אחרת (וואטסאפ וכו') — שמור בארכיון</button>
     </div>
     <p class="send-hint" id="sendHint"></p>
   </div>
@@ -1873,7 +1935,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     $('sendInfo').innerHTML = 'דו"ח מס\' <strong>' + esc(pkg.meta.docNumber) + '</strong>' + (pkg.meta.client ? ' · ' + esc(pkg.meta.client) : '') +
       '<br><span style="color:#64748b">' + esc(pkg.name) + ' · ' + pkg.pages + ' עמודים · ' + kb + ' KB</span>';
     $('btnShare').style.display = canShareFiles(asFile(pkg)) ? '' : 'none';
-    hint('בדוק בתצוגה מקדימה, שלח ללקוח, ואז לחץ "הדו"ח נשלח".');
+    hint('בדוק בתצוגה מקדימה ולחץ "שלח דוח": הדוח יישלח אוטומטית למייל הלקוח, יישמר בארכיון והטופס יתנקה. לשליחה בוואטסאפ או בשיתוף השתמש בכפתורים האחרים ואז לחץ "שלחתי בדרך אחרת".');
     $('sendModal').classList.add('open');
   }
   function closeSend() { $('sendModal').classList.remove('open'); }
@@ -1882,7 +1944,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     if (!pkg) return;
     try {
       await navigator.share({ files: [asFile(pkg)], title: subj(pkg.meta), text: body(pkg.meta) });
-      hint('השיתוף הסתיים. אם הדו"ח נשלח, לחץ "הדו"ח נשלח".');
+      hint('השיתוף הסתיים. אם הדוח נשלח, לחץ "שלחתי בדרך אחרת" כדי לשמור בארכיון.');
     } catch (e) {
       if (e && e.name !== 'AbortError') { hint('השיתוף נכשל. השתמש ב"הורד PDF" וצרף את הקובץ ידנית.'); }
     }
@@ -1935,7 +1997,9 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     const sent = pkg.meta.docNumber;
     pkg = null;
     closeSend();
-    toast('דו"ח ' + sent + ' נשמר בארכיון כ-PDF. המספר הבא: ' + val('docNumber'));
+    /* הדוח כבר שמור בארכיון, לכן מנקים את הטופס לדוח הבא (המספר כבר התקדם בעת השליחה) */
+    try { const oc = window.confirm; window.confirm = () => true; try { window.newReport(); } finally { window.confirm = oc; } } catch (e) { console.warn('reset after send', e); }
+    toast('דו"ח ' + sent + ' נשמר בארכיון כ-PDF. הטופס נוקה. המספר הבא: ' + val('docNumber'));
   }
 
   /* ---- ארכיון PDF (IndexedDB) ---- */
@@ -2023,6 +2087,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
   function archSearchClear() { ['archSearch', 'archFrom', 'archTo'].forEach(i => { if ($(i)) $(i).value = ''; }); renderArchive(); }
 
   async function renderArchive() {
+    renderSignPending();
     const box = $('archiveList');
     const q = ($('archSearch') && $('archSearch').value || '').trim();
     const opts = { from: ($('archFrom') || {}).value || '', to: ($('archTo') || {}).value || '' };
@@ -2092,7 +2157,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
   const selected = new Set();
   let rangeItems = [];
   let bulk = null;
-  const reportLine = r => 'דו"ח ' + esc(r.docNumber || '-') + ' | ' + esc(fmtDate(r.date) || '-') + ' | ' + esc(r.client || '-') + ' | ' + (Number(r.hours) || 0).toFixed(1) + ' שעות | ' + (Number(r.parts) || 0).toFixed(2) + ' ₪';
+  const reportLine = r => '<strong>' + esc(fmtDate(r.date) || '-') + '</strong> | דו"ח ' + esc(r.docNumber || '-') + ' | ' + esc(r.client || '-') + ' | ' + (Number(r.hours) || 0).toFixed(1) + ' שעות | ' + (Number(r.parts) || 0).toFixed(2) + ' ₪';
 
   function monthPicked() {
     const v = $('monthFilter').value; // YYYY-MM
@@ -2119,8 +2184,17 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     let items = [];
     try { items = await listArchive(); } catch (e) { items = []; }
     const inRange = r => (!from || (r.date || '') >= from) && (!to || (r.date || '') <= to);
-    rangeItems = items.filter(inRange).sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.id - b.id);
-    const legacy = legacyReports().filter(inRange);
+    const inPeriod = items.filter(inRange);
+    /* רשימת הלקוחות שיש להם דוחות בתקופה (לסינון) */
+    const sel = $('rangeClient'), prevC = sel.value, names = {};
+    inPeriod.concat(legacyReports().filter(inRange)).forEach(r => { const n = String(r.client || '').trim(); if (n) names[n.replace(/["'׳״`\s]/g, '').toLowerCase()] = names[n.replace(/["'׳״`\s]/g, '').toLowerCase()] || n; });
+    const nameKey = n => String(n || '').trim().replace(/["'׳״`\s]/g, '').toLowerCase();
+    sel.innerHTML = '<option value="">כל הלקוחות</option>' + Object.keys(names).sort((a, b) => names[a].localeCompare(names[b], 'he')).map(k => '<option value="' + esc(k) + '">' + esc(names[k]) + '</option>').join('');
+    sel.value = names[prevC] ? prevC : '';
+    const cf = sel.value;
+    const inClient = r => !cf || nameKey(r.client) === cf;
+    rangeItems = inPeriod.filter(inClient).sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.id - b.id);
+    const legacy = legacyReports().filter(inRange).filter(inClient);
     const all = rangeItems.concat(legacy);
     Array.from(selected).forEach(id => { if (!rangeItems.some(r => r.id === id)) selected.delete(id); });
     const h = all.reduce((a, r) => a + (Number(r.hours) || 0), 0);
@@ -2131,6 +2205,20 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
       ? rangeItems.map(r => '<label class="arch-item" style="grid-template-columns:auto 1fr;align-items:center;cursor:pointer"><input type="checkbox"' + (selected.has(r.id) ? ' checked' : '') + ' onchange="toggleReport(' + r.id + ', this.checked)"><span>' + reportLine(r) + '</span></label>').join('')
       : '<p>אין דוחות PDF בתקופה שנבחרה.</p>';
     syncSelection();
+  }
+
+  /* בחירת לקוח: מסמן אוטומטית את כל דוחותיו בתקופה וטוען את המייל השמור שלו */
+  function rangeClientChanged() {
+    const sel = $('rangeClient'), cf = sel.value;
+    const name = cf ? sel.options[sel.selectedIndex].textContent : '';
+    renderMonthly().then(() => {
+      if (cf) { rangeItems.forEach(r => selected.add(r.id)); document.querySelectorAll('#monthlyList input[type=checkbox]').forEach(cb => { cb.checked = true; }); syncSelection(); }
+      let em = '';
+      if (cf) { try { const c = typeof window.getCustomerByName === 'function' ? window.getCustomerByName(name) : null; em = (c && c.email) || ''; } catch (e) {} }
+      else { try { em = localStorage.getItem('bulkSupplierEmail') || ''; } catch (e) {} }
+      $('bulkEmail').value = em;
+      if (cf && !em) toast('ללקוח הזה אין מייל שמור. הקלד אותו בשדה "מייל הנמען".');
+    });
   }
 
   async function pickContact() {
@@ -2172,7 +2260,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     showBusy(false);
     $('bulkInfo').innerHTML = '<strong>' + bulk.files.length + '</strong> דוחות · ' + esc(bulkRange()) + (email ? '<br>אל: ' + esc(email) : '<br><span style="color:#b45309">לא הוזן מייל ספק</span>');
     document.querySelector('input[name=bulkMode][value=merged]').checked = true;
-    $('bulkTitle').textContent = 'שליחת ריכוז לספק';
+    $('bulkTitle').textContent = 'שליחת דוחות שירות';
     $('bulkModeBox').style.display = '';
     $('bulkShare').style.display = canShareFiles(new File([bulk.files[0].blob], bulk.files[0].name, { type: 'application/pdf' })) ? '' : 'none';
     bulkHint('');
@@ -2810,7 +2898,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     $('contactNote').textContent = 'בחירה מאנשי הקשר זמינה ב-Chrome באנדרואיד. במכשיר הזה אפשר להקליד את המייל.';
   }
   monthPicked();
-  setTimeout(() => { try { initBackupUi(); } catch (e) { console.warn(e); } try { initCloudUi(); } catch (e) { console.warn(e); } }, 0);
+  setTimeout(() => { try { initBackupUi(); } catch (e) { console.warn(e); } try { if (window.SIGN_MODE) initSignMode(); else initCloudUi(); } catch (e) { console.warn(e); } }, 0);
 
   /* ---- גיבוי: ZIP של כל קובצי ה-PDF ---- */
   async function exportBackupZip() {
@@ -3204,6 +3292,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
       const metas = await dbAll('meta');
       for (const m of metas) { if (!m.cloudId && !m.remote) { try { if (await cloudUploadReport(m.id)) out.reportsUp++; } catch (e) { console.warn('report upload', e); } } }
       out.reportsDown = await hydrateReports();
+      try { await refreshSignStatus(); } catch (e) { console.warn(e); }
       /* 4. גיבוי תקופתי */
       const bc = bkCfg();
       if (bc.on && daysSince(c.lastBackup || bc.last) >= bc.days) { try { await cloudBackupNow(true); out.backup = true; } catch (e) { console.warn('cloud backup', e); } }
@@ -3363,20 +3452,186 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
   }
 
   /* ---- מייל אוטומטי דרך הסקריפט ---- */
+  /* המייל יוצא מהכתובת שהוגדרה בהגדרות ("מייל לשליחת דוחות"). לא שולחים מכתובת חשבון הדרייב */
+  function senderEmail() {
+    let v = ''; try { v = (localStorage.getItem('senderReportEmail') || '').trim(); } catch (e) {}
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { alert('כדי לשלוח אוטומטית צריך להגדיר את כתובת המייל שלך: הגדרות ← "מייל לשליחת דוחות (המייל שלי)".'); return ''; }
+    return v;
+  }
+  function mailErrText(e) {
+    const m = String(e && e.message || e), me = (localStorage.getItem('senderReportEmail') || '').trim();
+    if (/sender_not_alias/.test(m)) return 'המייל לא נשלח, כי הכתובת ' + me + ' עדיין לא מוגדרת לשליחה מחשבון הדרייב.\n\nבג\'ימייל של חשבון הדרייב: הגדרות ← כל ההגדרות ← חשבונות וייבוא ← "שלח דואר בתור" ← הוסף כתובת מייל אחרת ← הכתובת שלך, ואשר את מייל האימות שיגיע אליה.\nאחר כך נסה שוב. הדוח לא נשמר בארכיון ולא נמחק מהטופס.';
+    if (/no_sender|bad_sender/.test(m)) return 'כתובת השליחה בהגדרות חסרה או לא תקינה.';
+    return 'השליחה נכשלה: ' + m;
+  }
   async function autoMail(to, subject, body, files) {
     if (!cloudOn()) { alert('השליחה האוטומטית דורשת חיבור פעיל לענן.'); return false; }
     if (!to) { alert('לא הוזנה כתובת מייל.'); return false; }
+    const from = senderEmail(); if (!from) return false;
     const total = files.reduce((a, f) => a + f.blob.size, 0);
     if (total > 17 * 1048576) { alert('הקבצים גדולים מדי למייל אחד (' + (total / 1048576).toFixed(0) + 'MB). שלח בחלקים או דרך שיתוף.'); return false; }
     showBusy('שולח מייל…');
     try {
       const atts = []; for (const f of files) atts.push({ name: f.name, mime: f.blob.type || 'application/pdf', b64: await blobToB64(f.blob) });
-      const r = await cloudCall('sendMail', { to: to, subject: subject, body: body, attachments: atts }, 120000);
+      const r = await cloudCall('sendMail', { to: to, subject: subject, body: body, attachments: atts, from: from }, 120000);
       showBusy(false); toast('המייל נשלח אל ' + to); return !!r.sent;
-    } catch (e) { showBusy(false); alert('השליחה נכשלה: ' + e.message); return false; }
+    } catch (e) { showBusy(false); alert(mailErrText(e)); return false; }
   }
-  async function bulkAutoMail() { if (!bulk) return; await withBulkFiles(fs => autoMail(bulk.email, bulk.subject, bulk.body, fs)); }
+  async function bulkAutoMail() { if (!bulk) return; await withBulkFiles(async fs => { if (await autoMail(bulk.email, bulkSubj(), bulkBody(), fs)) bulkHint('המייל נשלח.'); }); }
+  async function sendReportAuto() {
+    if (!pkg) return;
+    const m = pkg.meta, to = String(m.email || '').trim();
+    if (!cloudOn()) { alert('שליחה אוטומטית דורשת חיבור פעיל לענן (הגדרות ← ענן). אפשר לשלוח ידנית בכפתורים האחרים.'); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) { alert('אין כתובת מייל תקינה ללקוח. מלא את מייל הלקוח בדוח ושלח שוב, או שלח ידנית בכפתורים האחרים.'); return; }
+    const ok = await autoMail(to, subj(m), body(m), [{ name: pkg.name, blob: pkg.blob }]);
+    if (ok) await confirmSent();
+  }
   async function reportAutoMail() { if (!pkg) return; const m = pkg.meta; await autoMail(m.email, subj(m), body(m), [{ name: pkg.name, blob: pkg.blob }]); }
+
+  /* ================= חתימת לקוח מרחוק ================= */
+  const SIGN_PEND = 'yoni_sign_pending_v1', SIGN_STATUS_HE = { pending: 'ממתין לחתימה', signed: 'נחתם', expired: 'פג תוקף', cancelled: 'בוטל', missing: 'לא נמצא' };
+  const signList = () => lsJson(SIGN_PEND, []);
+  const signSaveList = l => { try { localStorage.setItem(SIGN_PEND, JSON.stringify(l.slice(0, 60))); } catch (e) {} };
+  const signLink = token => location.origin + location.pathname + '?sign=' + token + '&s=' + encodeURIComponent(ccCfg().url);
+  const signText = e => 'שלום' + (e.client ? ' ' + e.client : '') + ', מצורף קישור לחתימה על דו"ח שירות מס\' ' + e.docNumber + ' מיוני כהן. פותחים, בודקים וחותמים בטלפון:\n' + signLink(e.token);
+
+  function cloudMetaFrom(m, id) {
+    const d = m.detail || {};
+    return { key: 'r' + id, docNumber: m.docNumber, date: m.date, client: m.client, machine: m.machine || '', problem: m.problem || '', treatment: m.treatment || '',
+      parts: partsText(d), work: workText(d), hours: Number(m.hours) || 0, partsTotal: Number(m.parts) || 0, detail: JSON.stringify(d).slice(0, 45000) };
+  }
+
+  async function signRequest() {
+    if (!cloudOn()) { alert('שליחה לחתימה מרחוק דורשת חיבור פעיל לענן.\nהגדרות ואז "ענן (דרייב)": הזן כתובת וסיסמה, סמן "הפעל סנכרון" ולחץ "בדוק חיבור".'); return; }
+    if (!val('clientName')) { alert('מלא קודם את שם הלקוח.'); return; }
+    if (isCanvasBlank($('sigTech')) && !confirm('חתימת הטכנאי (שלך) ריקה. לשלוח לחתימת הלקוח בלי חתימה שלך?')) return;
+    if (!isCanvasBlank($('sigClient')) && !confirm('כבר יש חתימת לקוח בדוח. הלקוח יתבקש לחתום מחדש. להמשיך?')) return;
+    if (working) return;
+    working = true; showBusy('יוצר קישור לחתימה…');
+    try {
+      await cloudPreSend();
+      const id = Date.now(), draft = collectDraft(); draft.sigClient = '';
+      const entry = { id: id, docNumber: val('docNumber'), client: val('clientName'), email: val('clientEmail'), created: Date.now(), status: 'pending' };
+      const r = await cloudCall('signCreate', { id: id, draft: draft, photos: typeof window.getReportPhotos === 'function' ? window.getReportPhotos() : [], docNumber: entry.docNumber, client: entry.client, email: entry.email, owner: localStorage.getItem('senderReportEmail') || '' }, 90000);
+      entry.token = r.token;
+      const l = signList(); l.unshift(entry); signSaveList(l);
+      try { await advanceDocNumberAfterSend(); } catch (e) { console.warn(e); }
+      const oc = window.confirm; window.confirm = () => true;
+      try { window.newReport(); } finally { window.confirm = oc; }
+      showBusy(false); working = false;
+      renderSignPending(); openSignModal(entry.token);
+    } catch (e) { showBusy(false); working = false; alert('לא הצלחתי ליצור קישור לחתימה: ' + e.message + '\nהדוח לא נשלח ולא נמחק.'); }
+  }
+
+  function openSignModal(token) {
+    const e = signList().find(x => x.token === token); if (!e) return;
+    $('signModal').dataset.token = token;
+    $('signInfo').innerHTML = 'דו"ח מס\' <strong>' + esc(e.docNumber) + '</strong>' + (e.client ? ' · ' + esc(e.client) : '') + '<br><span style="color:#64748b">הקישור תקף ל-14 יום ולחתימה אחת. שלח אותו ללקוח:</span>';
+    $('signMailBtn').style.display = e.email ? '' : 'none';
+    $('signMailBtn').textContent = 'שלח מייל אוטומטי ל-' + (e.email || '');
+    $('signModal').classList.add('open');
+  }
+  const signCur = () => signList().find(x => x.token === $('signModal').dataset.token);
+  function signShare() { const e = signCur(); if (!e) return; if (navigator.share) navigator.share({ title: 'דו"ח לחתימה', text: signText(e) }).catch(() => {}); else signCopy(); }
+  function signWhatsapp() { const e = signCur(); if (e) window.open('https://wa.me/?text=' + encodeURIComponent(signText(e)), '_blank'); }
+  async function signMail() {
+    const e = signCur(); if (!e || !e.email) return;
+    showBusy('שולח מייל…');
+    try { const from = senderEmail(); if (!from) { showBusy(false); return; } await cloudCall('sendMail', { to: e.email, subject: 'דו"ח שירות מס\' ' + e.docNumber + ' לחתימה', body: signText(e) + '\n\nיוני כהן\n054-2269077', from: from }, 60000); showBusy(false); toast('המייל נשלח אל ' + e.email); }
+    catch (err) { showBusy(false); alert('השליחה נכשלה: ' + err.message); }
+  }
+  async function signCopy() { const e = signCur(); if (!e) return; try { await navigator.clipboard.writeText(signLink(e.token)); toast('הקישור הועתק'); } catch (x) { window.prompt('העתק את הקישור:', signLink(e.token)); } }
+  function signCloseModal() { $('signModal').classList.remove('open'); }
+  async function signCancelReq(token) {
+    if (!confirm('לבטל את הבקשה? הקישור שנשלח ללקוח יפסיק לעבוד. הדוח לא יישמר.')) return;
+    try { if (cloudOn()) await cloudCall('signCancel', { token: token }, 30000); } catch (e) { alert('הביטול בדרייב נכשל: ' + e.message); return; }
+    signSaveList(signList().filter(x => x.token !== token)); renderSignPending();
+  }
+  async function refreshSignStatus() {
+    const l = signList(); if (!l.length || !cloudOn()) { renderSignPending(); return 0; }
+    let signedNow = 0;
+    try {
+      const r = await cloudCall('signStatus', { tokens: l.map(x => x.token) }, 30000);
+      l.forEach(x => { if (r.mailErrors) x.mailError = r.mailErrors[x.token] || ''; const st = r.statuses[x.token]; if (st && st !== x.status) { if (st === 'signed') signedNow++; x.status = st; } });
+      signSaveList(l.filter(x => !(x.status === 'signed' && x.seen)));
+    } catch (e) { console.warn('sign status', e); }
+    renderSignPending();
+    if (signedNow) { toast('התקבלה חתימת לקוח על ' + signedNow + ' דוחות'); }
+    return signedNow;
+  }
+  function renderSignPending() {
+    const box = $('signPending'); if (!box) return;
+    const l = signList();
+    if (!l.length) { box.innerHTML = ''; return; }
+    box.innerHTML = '<div style="border:1px solid #c4b5fd;background:#f5f3ff;border-radius:8px;padding:8px 10px;margin-bottom:10px"><strong>חתימות לקוח מרחוק (' + l.length + ')</strong>' +
+      l.map(x => '<div class="arch-item" style="margin:6px 0 0"><div>' + (x.status === 'signed' ? '✔ ' : x.status === 'pending' ? '⏳ ' : '✖ ') + 'דו"ח ' + esc(x.docNumber) + ' · ' + esc(x.client || '-') + ' · ' + esc(SIGN_STATUS_HE[x.status] || x.status) + ' · ' + new Date(x.created).toLocaleDateString('he-IL') + '</div>' + (x.mailError ? '<div style="color:#b91c1c;font-size:12.5px">המייל החתום ללקוח לא נשלח (' + esc(/sender_not_alias/.test(x.mailError) ? 'כתובת השליחה שלך לא מוגדרת בג\'ימייל של חשבון הדרייב' : x.mailError) + '). הדוח שמור בארכיון, אפשר לשתף אותו ידנית.</div>' : '') + '<div class="arch-btns">' +
+        (x.status === 'pending' ? '<button type="button" class="secondary" onclick="openSignModal(\'' + x.token + '\')">שלח שוב</button><button type="button" class="secondary" onclick="signCancelReq(\'' + x.token + '\')">בטל</button>' :
+          x.status === 'signed' ? '<button type="button" class="secondary" onclick="signShareSigned(\'' + x.token + '\')">שתף את הדוח החתום (וואטסאפ)</button><button type="button" class="secondary" onclick="signDismiss(\'' + x.token + '\')">הסר מהרשימה (הדוח בארכיון)</button>' : '<button type="button" class="secondary" onclick="signDismiss(\'' + x.token + '\')">הסר</button>') + '</div></div>').join('') + '</div>';
+  }
+  async function signShareSigned(token) {
+    const e = signList().find(x => x.token === token); if (!e) return;
+    let has = await dbGet('meta', e.id);
+    if (!has) { showBusy('מביא את הדוח החתום מהדרייב…'); try { await cloudSyncAll(); } finally { showBusy(false); } has = await dbGet('meta', e.id); }
+    if (!has) { alert('הדוח החתום עדיין לא הגיע לארכיון. נסה שוב בעוד רגע.'); return; }
+    archiveAction('share', e.id);
+  }
+  function signDismiss(token) { signSaveList(signList().filter(x => x.token !== token)); renderSignPending(); }
+
+  /* ---- צד הלקוח: דף החתימה (נפתח מהקישור) ---- */
+  async function initSignMode() {
+    const S = window.SIGN_MODE;
+    document.title = 'חתימה על דוח שירות';
+    const bar = document.createElement('div');
+    bar.id = 'signBar';
+    bar.innerHTML = '<div id="signMsg">טוען את הדוח…</div><button type="button" id="signGo" disabled>אשר וחתום</button>';
+    document.body.appendChild(bar);
+    const msg = t => { $('signMsg').textContent = t; };
+    const fail = t => { document.body.innerHTML = '<div class="sign-done"><h2>' + t + '</h2><p>אם צריך, פנה אל יוני כהן: 054-2269077</p></div>'; };
+    if (!S.url) { fail('הקישור אינו תקין'); return; }
+    let req;
+    try {
+      showBusy('טוען את הדוח…');
+      const r = await fetch(S.url, { method: 'POST', body: JSON.stringify({ action: 'signGet', token: S.token }) });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error);
+      req = j;
+    } catch (e) {
+      showBusy(false);
+      const map = { already_signed: 'הדוח הזה כבר נחתם. תודה!', expired: 'תוקף הקישור פג. בקש מיוני קישור חדש.', cancelled: 'הבקשה בוטלה.', not_found: 'הקישור אינו תקין.' };
+      fail(map[e.message] || 'לא ניתן לטעון את הדוח כרגע. נסה שוב בעוד רגע.'); return;
+    }
+    restoreDraft(req.draft);
+    if (typeof window.setReportPhotos === 'function') window.setReportPhotos(req.photos || []);
+    const sc = $('sigClient');
+    document.querySelectorAll('.page > *').forEach(el => { if (!el.contains(sc)) el.inert = true; });
+    sc.closest('.section').querySelectorAll('.sig-grid > div').forEach(d => { if (!d.contains(sc)) d.inert = true; });
+    showBusy(false);
+    msg('בדוק את הדוח, חתום בתיבת "חתימת הלקוח" ולחץ "אשר וחתום".');
+    setTimeout(() => sc.scrollIntoView({ block: 'center' }), 300);
+    const go = $('signGo');
+    const upd = () => { go.disabled = isCanvasBlank(sc); };
+    ['pointerup', 'touchend', 'mouseup'].forEach(ev => window.addEventListener(ev, () => setTimeout(upd, 50)));
+    document.addEventListener('click', () => setTimeout(upd, 50));
+    setInterval(upd, 800);
+    go.addEventListener('click', async () => {
+      if (isCanvasBlank(sc)) { alert('נא לחתום בתיבת החתימה.'); return; }
+      if (!confirm('לאשר ולחתום על הדוח?')) return;
+      go.disabled = true; showBusy('מכין את הדוח החתום…');
+      try {
+        const p = await buildReportPdf();
+        const body = { action: 'signSubmit', token: S.token, meta: cloudMetaFrom(p.meta, req.id), name: p.name.replace(/\.pdf$/i, '') + ' חתום.pdf', b64: await blobToB64(p.blob) };
+        const r = await fetch(S.url, { method: 'POST', body: JSON.stringify(body) });
+        const j = await r.json();
+        if (!j.ok) throw new Error(j.error);
+        showBusy(false);
+        const dl = URL.createObjectURL(p.blob);
+        document.body.innerHTML = '<div class="sign-done"><h2>✔ הדוח נחתם ונשלח</h2><p>תודה! ' + (j.mailed && j.mailed.length ? 'עותק חתום נשלח למייל.' : '') + '</p><p><a id="signDl" href="' + dl + '" download="' + esc(p.name) + '" style="display:inline-block;background:#0f172a;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:700">הורד עותק חתום</a></p></div>';
+      } catch (e) {
+        showBusy(false); go.disabled = false;
+        alert('החתימה לא נשלחה: ' + (e.message === 'already_signed' ? 'הדוח כבר נחתם.' : e.message) + '\nנסה שוב.');
+      }
+    });
+  }
 
   /* ---- ממשק לשונית הענן ---- */
   function renderCloudStatus(busyMsg) {
@@ -3389,7 +3644,8 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
   function ccSaveFields() { const c = ccCfg(); c.url = $('ccUrl').value.trim(); c.key = $('ccKey').value.trim(); c.on = $('ccOn').checked; ccSave(c); renderCloudStatus(); }
   async function ccTest() {
     ccSaveFields();
-    try { const r = await cloudCall('ping', {}, 30000); alert('החיבור תקין.\nתיקיית דוחות: ' + r.reports + '\nתיקיית גיבוי: ' + r.backup); return true; }
+    try { const r = await cloudCall('ping', {}, 30000); const me = (localStorage.getItem('senderReportEmail') || '').trim().toLowerCase(), ok = me && (me === String(r.mailAccount || '').toLowerCase() || (r.mailAliases || []).map(x => String(x).toLowerCase()).includes(me));
+      alert('החיבור תקין.\nתיקיית דוחות: ' + r.reports + '\nתיקיית גיבוי: ' + r.backup + '\n\nשליחת מייל: ' + (!me ? 'לא הוגדר מייל שליחה בהגדרות.' : ok ? 'תצא מהכתובת ' + me + ' ✔' : 'הכתובת ' + me + ' עדיין לא מוגדרת בג\'ימייל של חשבון הדרייב ("שלח דואר בתור"), לכן שליחה אוטומטית תיכשל עד שתגדיר.')); return true; }
     catch (e) { alert('החיבור נכשל: ' + e.message + '\nבדוק את הכתובת (מסתיימת ב-/exec), את הסיסמה ואת ההרשאות "כל אחד" בפרסום.'); return false; }
   }
   async function ccBackupNow() {
@@ -3431,6 +3687,67 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     bulkMail();
     return 'נפתחה הודעת מייל אל ' + bulk.email + '. הקבצים ירדו למכשיר, צרף אותם והקש שלח.';
   }
+  /* ניווט קולי: פתיחת לשוניות, הגדרות ותתי-הגדרות, ולחיצה על כפתורים בשמם. לא לוחץ על כפתורי מחיקה/שחזור/ביטול */
+  function voiceNav(t) {
+    const m = t.match(/^(?:(?:אני רוצה|בבקשה|בועה)\s+)?(?:ת?פתח|ה?צג|ת?ציג|ת?עבור|ת?כנס|לך|ת?לחץ|ה?פעל|ת?פעיל)\s+(?:(?:אל|את|על|ל)\s+)?(.+)$/);
+    if (!m) return null;
+    const cl = x => String(x || '').replace(/["'״׳`.,!?()\[\]]/g, '').replace(/\s+/g, ' ').trim();
+    const target = cl(m[1]).replace(/^(?:כפתור|לשונית|הלשונית|את הכפתור)\s+/, '');
+    if (!target || /^הגדרות$/.test(target) || /^סגור/.test(target)) return null;
+    const legacy = /ריכוז|סיכום|ארכיון|גיבוי|ייצוא|חשבוניות|הוצאות/.test(target); /* את אלה מטפלת הלוגיקה הקיימת (חודשים וכו'), חוץ מכפתור בשם מדויק */
+    const visible = el => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+    const BAD = /מחק|הסר|פנה|שחזר|בטל|נקה|איפוס|אפס/;
+    const score = label => {
+      const l = cl(label); if (!l) return 0;
+      if (l === target) return 1000;
+      if (l.includes(target)) return 500 - l.length;
+      if (l.length >= 4 && target.includes(l)) return 200 + l.length;
+      return 0;
+    };
+    const best = list => {
+      let b = null, bs = 0;
+      list.forEach(el => { const sc = score(el.textContent); if (sc > bs) { bs = sc; b = el; } });
+      return b;
+    };
+    const SYN = [
+      [/דרייב|ענן|סנכרון|גוגל/, 'cloudTab'], [/לקוחות|מכונות/, 'custTab'], [/הכנסות|מיסים|מס הכנסה|מעמ/, 'incTab']
+    ];
+    const tabs = Array.prototype.slice.call(document.querySelectorAll('.tab-btn'));
+    let tb = legacy ? null : best(tabs);
+    if (!tb && !legacy) { const syn = SYN.find(x => x[0].test(target.replace(/מע"מ/g, 'מעמ'))); if (syn) tb = tabs.find(b => (b.getAttribute('onclick') || '').includes(syn[1]) || b.textContent.indexOf({ cloudTab: 'ענן', custTab: 'לקוחות', incTab: 'הכנסות' }[syn[1]]) > -1); }
+    if (tb) {
+      return (async () => {
+        if (!$('settingsModal').classList.contains('open')) openSettings();
+        closeBulk(); tb.click();
+        await new Promise(r => setTimeout(r, 150));
+        const sum = best(Array.prototype.slice.call(document.querySelectorAll('.tab-panel.active summary')).filter(visible));
+        if (sum && score(sum.textContent) >= 500 && /מעמ|מע"מ|הגדרות/.test(t.replace(/"/g, ''))) { sum.parentElement.open = true; sum.scrollIntoView({ block: 'center' }); }
+        return 'נפתח: ' + cl(tb.textContent) + '.';
+      })();
+    }
+    /* פתיחת תת-הגדרה (פרט/סיכום) בלשונית הפעילה או בכל ההגדרות */
+    const sums = Array.prototype.slice.call(document.querySelectorAll('#settingsModal summary')).filter(el => !BAD.test(el.textContent));
+    const sm2 = legacy ? null : best(sums);
+    if (sm2) {
+      return (async () => {
+        if (!$('settingsModal').classList.contains('open')) openSettings();
+        const panel = sm2.closest('.tab-panel');
+        if (panel && !panel.classList.contains('active')) { const pb = tabs.find(b => b.textContent && panel.id && ((b.getAttribute('onclick') || '').includes(panel.id))) || tabs[Array.prototype.indexOf.call(document.querySelectorAll('.tab-panel'), panel)]; if (pb) pb.click(); }
+        await new Promise(r => setTimeout(r, 150));
+        sm2.parentElement.open = true; sm2.scrollIntoView({ block: 'center' });
+        return 'נפתח: ' + cl(sm2.textContent) + '.';
+      })();
+    }
+    /* לחיצה על כפתור בשמו: בהגדרות הפתוחות, בלשונית הפעילה, או בסרגל העליון */
+    const open = $('settingsModal').classList.contains('open');
+    const pool = Array.prototype.slice.call(document.querySelectorAll(open ? '#settingsModal .tab-panel.active button, #settingsModal .modal-actions button' : 'body > .page button, .toolbar button, .actions button, body button'))
+      .filter(el => visible(el) && !el.disabled && !BAD.test(el.textContent) && !el.closest('#signBar,#voiceBubble,.voice-bubble'));
+    const bb = best(pool);
+    if (bb && (!legacy || score(bb.textContent) >= 1000)) {
+      return (async () => { bb.scrollIntoView({ block: 'center' }); bb.click(); await new Promise(r => setTimeout(r, 100)); return 'הופעל: ' + cl(bb.textContent) + '.'; })();
+    }
+    return null;
+  }
   /* מחזיר null אם זו לא פקודה, אחרת Promise עם הודעה להצגה בבועה */
   function voiceCommand(spoken) {
     const t = String(spoken || '').replace(/["'״׳`.,!?]/g, '').replace(/\s+/g, ' ').trim();
@@ -3439,6 +3756,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     if (sm) {
       return (async () => { openTab('archiveTab'); $('archSearch').value = sm[1]; $('archFrom').value = ''; $('archTo').value = ''; await renderArchive(); return $('archCount').textContent ? 'חיפוש "' + sm[1] + '": ' + $('archCount').textContent + '.' : 'חיפוש "' + sm[1] + '".'; })().catch(e => 'החיפוש נכשל: ' + e.message);
     }
+    const nav = voiceNav(t); if (nav) return nav.catch(e => 'הפעולה נכשלה: ' + (e && e.message || e));
     if (!verb.test(t)) return null;
     const wantsSend = /שלח|שליחה|לשלוח/.test(t);
     const run = async () => {
@@ -3490,7 +3808,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
   }
 
   Object.assign(window, {
-    ccSyncNow: ccSyncNow, ccTest: ccTest, ccUploadAll: ccUploadAll, ccBackupNow: ccBackupNow, ccRestoreCloud: ccRestoreCloud, ccPrune: ccPrune, ccListBackups: ccListBackups, renderCloudStatus: renderCloudStatus, archiveCloudAction: archiveCloudAction, bulkAutoMail: bulkAutoMail, reportAutoMail: reportAutoMail, cloudSyncAll: cloudSyncAll,
+    ccSyncNow: ccSyncNow, ccTest: ccTest, ccUploadAll: ccUploadAll, ccBackupNow: ccBackupNow, ccRestoreCloud: ccRestoreCloud, ccPrune: ccPrune, rangeClientChanged: rangeClientChanged, signRequest: signRequest, sendReportAuto: sendReportAuto, reportAutoMail: reportAutoMail, openSignModal: openSignModal, signShare: signShare, signWhatsapp: signWhatsapp, signMail: signMail, signCopy: signCopy, signCloseModal: signCloseModal, signCancelReq: signCancelReq, signDismiss: signDismiss, signShareSigned: signShareSigned, refreshSignStatus: refreshSignStatus, renderSignPending: renderSignPending, ccListBackups: ccListBackups, renderCloudStatus: renderCloudStatus, archiveCloudAction: archiveCloudAction, bulkAutoMail: bulkAutoMail, reportAutoMail: reportAutoMail, cloudSyncAll: cloudSyncAll,
     listArchive: listArchive, listExpenses: listExpenses, toastMsg: toast,
     voiceCommand,
     parseReceipt,
@@ -3539,7 +3857,15 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
   const CK = 'yoni_customers_v1';
   let customers = LS(CK, {});
   const saveCust = () => SAVE(CK, customers);
-  function getCust(name) { return customers[keyOf(name)] || null; }
+  /* מפתח "רופף" לשם לקוח: מתעלם מגרש/גרשיים/רווחים/סימני פיסוק/אותיות גדולות ומהסיומת בע"מ — כדי שתעתיק קולי שונה במעט יזוהה כאותו לקוח */
+  const ckey = n => keyOf(n).replace(/[\u0591-\u05C7]/g, '').replace(/["'׳״`´’‘“”.,\-_()]/g, '').replace(/\s+(?:בעמ|בע מ)$/, '').replace(/\s+/g, '');
+  function findKey(name) {
+    const k = keyOf(name); if (customers[k]) return k;
+    const w = ckey(name); if (!w) return null;
+    return Object.keys(customers).find(x => ckey(customers[x].name || x) === w) || null;
+  }
+  function getCust(name) { const k = findKey(name); return k ? customers[k] : null; }
+  window.getCustomerByName = getCust;
   function refreshLists() {
     const cl = $('clientsList');
     if (cl) cl.innerHTML = Object.values(customers).sort((a, b) => a.name.localeCompare(b.name, 'he')).map(c => '<option value="' + esc(c.name) + '">').join('');
@@ -3551,9 +3877,9 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
   function upsertFromForm() {
     const name = norm($('clientName').value);
     if (!name) return;
-    const k = keyOf(name);
+    const k = findKey(name) || keyOf(name);
     const c = customers[k] || (customers[k] = { name: name, email: '', location: '', contact: '', machines: [] });
-    c.name = name;
+    if (!customers[k].name) c.name = name;
     const e = norm($('clientEmail').value), l = norm($('serviceLocation').value), p = norm($('siteContact').value), m = norm($('machineInfo').value);
     if (e) c.email = e; if (l) c.location = l; if (p) c.contact = p;
     if (m && c.machines.indexOf(m) < 0) c.machines.push(m);
@@ -3580,11 +3906,11 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
   async function renderHistory() {
     clearTimeout(histTimer);
     const box = $('historyBox'); if (!box) return;
-    const client = keyOf($('clientName').value), machine = keyOf($('machineInfo').value);
+    const client = ckey($('clientName').value), machine = keyOf($('machineInfo').value);
     if (!client || typeof window.listArchive !== 'function') { box.innerHTML = ''; return; }
     let items = [];
     try { items = await window.listArchive(); } catch (e) { items = []; }
-    items = items.filter(r => keyOf(r.client) === client && (r.problem || r.treatment));
+    items = items.filter(r => ckey(r.client) === client && (r.problem || r.treatment));
     if (machine) {
       const same = items.filter(r => r.machine && (keyOf(r.machine).indexOf(machine) >= 0 || machine.indexOf(keyOf(r.machine)) >= 0));
       items = same.length ? same : items;
@@ -3682,6 +4008,8 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     persistPhotos(); renderPhotos();
   }
   function photoRemove(i) { photos.splice(i, 1); persistPhotos(); renderPhotos(); }
+  window.getReportPhotos = () => photos.slice();
+  window.setReportPhotos = a => { photos = Array.isArray(a) ? a.slice() : []; renderPhotos(); };
   function photoClear() { photos = []; try { localStorage.removeItem(PK); } catch (e) {} renderPhotos(); }
   const origNew = window.newReport;
   if (typeof origNew === 'function') {
@@ -3709,7 +4037,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     backupTab.parentElement.insertBefore(panel, backupTab);
     $('custAdd').addEventListener('click', () => {
       const n = norm(window.prompt('שם הלקוח:') || ''); if (!n) return;
-      if (!customers[keyOf(n)]) customers[keyOf(n)] = { name: n, email: '', location: '', contact: '', machines: [] };
+      if (!findKey(n)) customers[keyOf(n)] = { name: n, email: '', location: '', contact: '', machines: [] };
       saveCust(); refreshLists(); renderCustomers();
     });
     $('custSearch').addEventListener('input', renderCustomers);
@@ -3740,7 +4068,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     try {
       (await window.listArchive()).forEach(r => {
         const n = norm(r.client); if (!n) return;
-        const c = customers[keyOf(n)] || (customers[keyOf(n)] = { name: n, email: r.email || '', location: '', contact: '', machines: [] });
+        const c = customers[findKey(n) || keyOf(n)] || (customers[keyOf(n)] = { name: n, email: r.email || '', location: '', contact: '', machines: [] });
         const m = norm(r.machine); if (m && c.machines.indexOf(m) < 0) c.machines.push(m);
       });
       saveCust(); refreshLists(); renderHistory();
