@@ -585,6 +585,11 @@
         <div class="field"><label>עד תאריך</label><input type="date" id="archTo" onchange="archSearchChanged()" /></div>
       </div>
       <div id="archCount" style="font-size:13px;color:#0f766e;margin-bottom:6px"></div>
+      <div id="archBulk" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px">
+        <button type="button" class="secondary" style="width:auto" onclick="archSelAll(true)">בחר הכול</button>
+        <button type="button" class="secondary" style="width:auto" onclick="archSelAll(false)">בטל בחירה</button>
+        <button type="button" id="archDelBtn" style="width:auto;background:#b91c1c;color:#fff" onclick="archDeleteSelected()" disabled>מחק נבחרים (0)</button>
+      </div>
       <div id="archiveList"></div>
     </div>
 
@@ -2141,7 +2146,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
       return rows.length ? '<div style="font-size:12px;color:#475569;margin-top:3px">' + rows.join('<br>') + '</div>' : '';
     };
     box.innerHTML = items.map(r =>
-      '<div class="arch-item"><div>' + line(r) + extra(r) + '</div><div class="arch-btns">' +
+      '<div class="arch-item"><div><input type="checkbox" class="arch-sel" style="width:auto;margin-left:8px" data-t="' + (r.id ? 'L:' + r.id + ':' + esc(r.cloudId || r.fileId || '') : 'C:' + esc(r.fileId)) + '" onchange="archSelChanged()"> ' + line(r) + extra(r) + '</div><div class="arch-btns">' +
       '<button type="button" class="secondary" onclick="' + act('open', r) + '">פתח PDF</button>' +
       '<button type="button" class="secondary" onclick="' + act('download', r) + '">הורד</button>' +
       '<button type="button" class="secondary" onclick="' + act('share', r) + '">שתף</button></div></div>').join('') +
@@ -3381,6 +3386,29 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
       const items = await localReportSource.search(q, opts); items.offline = true; return items;
     }
   }
+  /* ---- מחיקת דוחות מהארכיון: בודדים או כולם ---- */
+  function archSelChanged() {
+    const n = document.querySelectorAll('#archiveList input.arch-sel:checked').length, b = $('archDelBtn');
+    if (b) { b.textContent = 'מחק נבחרים (' + n + ')'; b.disabled = !n; b.style.opacity = n ? '1' : '.5'; }
+  }
+  function archSelAll(on) { document.querySelectorAll('#archiveList input.arch-sel').forEach(c => { c.checked = on; }); archSelChanged(); }
+  async function archDeleteSelected() {
+    const sel = Array.prototype.map.call(document.querySelectorAll('#archiveList input.arch-sel:checked'), c => c.dataset.t);
+    if (!sel.length) return;
+    const locals = [], cloudIds = [];
+    sel.forEach(t => { const p = t.split(':'); if (p[0] === 'L') { locals.push(Number(p[1])); if (p[2]) cloudIds.push(p[2]); } else if (p[0] === 'C' && p[1]) cloudIds.push(p[1]); });
+    let msg = (sel.length === 1 ? 'למחוק דוח אחד' : 'למחוק ' + sel.length + ' דוחות') + ' מהארכיון?\n';
+    if (cloudIds.length && cloudOn()) msg += 'הם יימחקו מהמכשיר ויועברו לפח בגוגל דרייב (אפשר לשחזר משם עד 30 יום).';
+    else if (cloudIds.length) msg += 'אין חיבור לדרייב: הם יימחקו רק מהמכשיר, והעותק בדרייב יישאר.';
+    else msg += 'הם יימחקו מהמכשיר.';
+    if (!confirm(msg + '\nלא ניתן לבטל מתוך האפליקציה.')) return;
+    showBusy('מוחק…');
+    try {
+      if (cloudIds.length && cloudOn()) await cloudCall('deleteReports', { fileIds: cloudIds }, 120000);
+      for (const id of locals) await dbDel(['meta', 'files'], id);
+    } catch (e) { showBusy(false); alert('המחיקה נכשלה: ' + e.message + (e.message === 'unknown_action' ? '\nצריך לעדכן את הסקריפט בדרייב (גרסה חדשה). שום דבר לא נמחק.' : '\nשום דבר לא נמחק מהמכשיר.')); return; }
+    showBusy(false); toast(sel.length === 1 ? 'נמחק דוח אחד' : 'נמחקו ' + sel.length + ' דוחות'); archSelChanged(); await renderArchive();
+  }
   async function archiveCloudAction(act, fileId, name) {
     try {
       showBusy('מוריד מהדרייב…');
@@ -3869,7 +3897,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
   }
 
   Object.assign(window, {
-    ccSyncNow: ccSyncNow, ccTest: ccTest, ccMonthlyPlan: ccMonthlyPlan, ccMonthlyEnable: ccMonthlyEnable, ccMonthlyDisable: ccMonthlyDisable, ccMonthlySend: ccMonthlySend, ccUploadAll: ccUploadAll, ccBackupNow: ccBackupNow, ccRestoreCloud: ccRestoreCloud, ccPrune: ccPrune, rangeClientChanged: rangeClientChanged, signRequest: signRequest, sendReportAuto: sendReportAuto, reportAutoMail: reportAutoMail, openSignModal: openSignModal, signShare: signShare, signWhatsapp: signWhatsapp, signMail: signMail, signCopy: signCopy, signCloseModal: signCloseModal, signCancelReq: signCancelReq, signDismiss: signDismiss, signShareSigned: signShareSigned, refreshSignStatus: refreshSignStatus, renderSignPending: renderSignPending, ccListBackups: ccListBackups, renderCloudStatus: renderCloudStatus, archiveCloudAction: archiveCloudAction, bulkAutoMail: bulkAutoMail, reportAutoMail: reportAutoMail, cloudSyncAll: cloudSyncAll,
+    ccSyncNow: ccSyncNow, archSelChanged: archSelChanged, archSelAll: archSelAll, archDeleteSelected: archDeleteSelected, ccTest: ccTest, ccMonthlyPlan: ccMonthlyPlan, ccMonthlyEnable: ccMonthlyEnable, ccMonthlyDisable: ccMonthlyDisable, ccMonthlySend: ccMonthlySend, ccUploadAll: ccUploadAll, ccBackupNow: ccBackupNow, ccRestoreCloud: ccRestoreCloud, ccPrune: ccPrune, rangeClientChanged: rangeClientChanged, signRequest: signRequest, sendReportAuto: sendReportAuto, reportAutoMail: reportAutoMail, openSignModal: openSignModal, signShare: signShare, signWhatsapp: signWhatsapp, signMail: signMail, signCopy: signCopy, signCloseModal: signCloseModal, signCancelReq: signCancelReq, signDismiss: signDismiss, signShareSigned: signShareSigned, refreshSignStatus: refreshSignStatus, renderSignPending: renderSignPending, ccListBackups: ccListBackups, renderCloudStatus: renderCloudStatus, archiveCloudAction: archiveCloudAction, bulkAutoMail: bulkAutoMail, reportAutoMail: reportAutoMail, cloudSyncAll: cloudSyncAll,
     listArchive: listArchive, listExpenses: listExpenses, toastMsg: toast,
     voiceCommand,
     parseReceipt,
