@@ -3974,7 +3974,10 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     if (!client || typeof window.listArchive !== 'function') { box.innerHTML = ''; return; }
     let items = [];
     try { items = await window.listArchive(); } catch (e) { items = []; }
-    items = items.filter(r => ckey(r.client) === client && (r.problem || r.treatment));
+    /* מוצגים רק דוחות מ-3 החודשים האחרונים */
+    const lim = new Date(); lim.setMonth(lim.getMonth() - 3);
+    const limStr = lim.getFullYear() + '-' + ('0' + (lim.getMonth() + 1)).slice(-2) + '-' + ('0' + lim.getDate()).slice(-2);
+    items = items.filter(r => ckey(r.client) === client && (r.problem || r.treatment) && String(r.date || '') >= limStr);
     if (machine) {
       const same = items.filter(r => r.machine && (keyOf(r.machine).indexOf(machine) >= 0 || machine.indexOf(keyOf(r.machine)) >= 0));
       items = same.length ? same : items;
