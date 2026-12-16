@@ -4118,7 +4118,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
       '<label style="' + lb + '">מייל מרוכז חודשי (הנהלת חשבונות)</label><input type="email" data-f="monthlyEmail" placeholder="אם ריק: נשלח למייל למעלה" value="' + esc(c.monthlyEmail || '') + '">' +
       '<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:10px 0"><input type="checkbox" data-f="monthlyOn" style="width:auto"' + (c.monthlyOn === true ? ' checked' : '') + '> שליחה חודשית אוטומטית</label>' +
       '<details style="margin:6px 0"><summary style="cursor:pointer;font-size:13px;color:#475569">עוד פרטים</summary>' +
-      '<input type="text" data-f="location" placeholder="מקום / כתובת" value="' + esc(c.location) + '"><input type="text" data-f="contact" placeholder="איש קשר" value="' + esc(c.contact) + '"><textarea data-f="machines" rows="3" placeholder="מכונות, אחת בכל שורה">' + esc((c.machines || []).join('\n')) + '</textarea></details>' +
+      '<input type="text" data-f="location" placeholder="מקום / כתובת" value="' + esc(c.location) + '"><input type="text" data-f="contact" placeholder="איש קשר" value="' + esc(c.contact) + '"></details>' +
       '<button type="button" class="secondary" data-del="1" style="width:auto">מחק לקוח</button></div>').join('') : '<p>אין לקוחות עדיין. הם יתווספו אוטומטית עם הדוחות.</p>';
   }
 
