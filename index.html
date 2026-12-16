@@ -1089,7 +1089,7 @@ window.addEventListener('DOMContentLoaded', () => {
 });
     (function initCompactVoiceBubble() {
   const guidedFields = [
-    { label: 'שם לקוח', ids: ['clientName'], keywords: ['שם לקוח', 'לקוח', 'ספק'] },
+    { label: 'שם לקוח', ids: ['clientName'], keywords: ['שם לקוח', 'שם הלקוח', 'לקוח', 'ספק'] },
     { label: 'מקום השירות', ids: ['serviceLocation'], keywords: ['מקום השירות', 'מקום', 'כתובת'] },
     { label: 'איש קשר באתר', ids: ['siteContact'], keywords: ['איש קשר'] },
     { label: 'סוג מכונה', ids: ['machineInfo'], keywords: ['סוג מכונה', 'מכונה', 'בקר'] },
@@ -1333,6 +1333,11 @@ function handleSpoken(spoken) {
   }
   /* שם קטגוריה בתחילת המשפט: עוברים אליה מיד (גם בלי "הבא"), והמשך המשפט הוא התוכן, בלי שם הקטגוריה עצמו */
   const sp = splitCategory(spoken);
+  /* כבר בתוך השדה, ונאמר שוב שם הקטגוריה המלא ("שם לקוח טק ג'ט"): שם הקטגוריה לא נכנס לשדה */
+  if (sp && mode === 'fill_field' && sp.step === currentStep && sp.rest) {
+    const said = String(spoken || '').replace(/^[\s"'״׳`.,!?]+/, '');
+    if (/\s/.test(said.slice(0, said.length - sp.rest.length).trim())) { fillCurrentStep(sp.rest); return; }
+  }
   if (sp && (mode === 'choose_category' || sp.step !== currentStep)) {
     focusStep(sp.step);
     if (sp.rest) fillCurrentStep(sp.rest);
@@ -3914,8 +3919,10 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
   let customers = LS(CK, {});
   const saveCust = () => SAVE(CK, customers);
   /* מפתח "רופף" לשם לקוח: מתעלם מגרש/גרשיים/רווחים/סימני פיסוק/אותיות גדולות ומהסיומת בע"מ — כדי שתעתיק קולי שונה במעט יזוהה כאותו לקוח */
-  const ckey = n => keyOf(n).replace(/[\u0591-\u05C7]/g, '').replace(/["'׳״`´’‘“”.,\-_()]/g, '').replace(/\s+(?:בעמ|בע מ)$/, '').replace(/\s+/g, '');
+  const stripLbl = n => String(n || '').replace(/^\s*שם\s+(?:ה)?לקוח\s+/, '');
+  const ckey = n => stripLbl(keyOf(n)).replace(/[\u0591-\u05C7]/g, '').replace(/["'׳״`´’‘“”.,\-_()]/g, '').replace(/\s+(?:בעמ|בע מ)$/, '').replace(/\s+/g, '');
   function findKey(name) {
+    name = stripLbl(name);
     const k = keyOf(name); if (customers[k]) return k;
     const w = ckey(name); if (!w) return null;
     return Object.keys(customers).find(x => ckey(customers[x].name || x) === w) || null;
@@ -3931,8 +3938,9 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     if (ml) ml.innerHTML = ms.map(m => '<option value="' + esc(m) + '">').join('');
   }
   function upsertFromForm() {
-    const name = norm($('clientName').value);
+    const name = stripLbl(norm($('clientName').value));
     if (!name) return;
+    if ($('clientName').value !== name && norm($('clientName').value) !== name) $('clientName').value = name;
     const k = findKey(name) || keyOf(name);
     const c = customers[k] || (customers[k] = { name: name, email: '', location: '', contact: '', machines: [] });
     if (!customers[k].name) c.name = name;
@@ -4134,6 +4142,24 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
       saveCust(); refreshLists(); renderHistory();
     } catch (e) {}
   }
+  /* ניקוי חד-פעמי: לקוחות ששמם נשמר עם "שם לקוח" בהתחלה מתמזגים עם הלקוח הנכון */
+  (function fixLabelNames() {
+    let changed = false;
+    Object.keys(customers).forEach(k => {
+      const c = customers[k]; if (!c || !c.name || stripLbl(c.name) === c.name) return;
+      const nm = norm(stripLbl(c.name)); if (!nm) return;
+      const tk = Object.keys(customers).find(x => x !== k && ckey(customers[x].name || x) === ckey(nm));
+      if (tk) {
+        const t = customers[tk];
+        ['email', 'monthlyEmail', 'location', 'contact'].forEach(f => { if (!t[f] && c[f]) t[f] = c[f]; });
+        if (t.monthlyOn !== true && c.monthlyOn === true) t.monthlyOn = true;
+        (c.machines || []).forEach(m => { if ((t.machines = t.machines || []).indexOf(m) < 0) t.machines.push(m); });
+        delete customers[k];
+      } else { c.name = nm; delete customers[k]; customers[keyOf(nm)] = c; }
+      changed = true;
+    });
+    if (changed) saveCust();
+  })();
   buildTplRows(); renderPhotos(); refreshLists(); seedFromArchive(); renderHistory();
   Object.assign(window, { photoPick: photoPick, photoRemove: photoRemove, photoClear: photoClear });
 
