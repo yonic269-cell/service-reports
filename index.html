@@ -1692,8 +1692,6 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
       <button type="button" id="btnShare" onclick="sharePdf()">שתף PDF (וואטסאפ / מייל / אחר)</button>
       <button type="button" class="secondary" onclick="previewPdf()">תצוגה מקדימה</button>
       <button type="button" class="secondary" onclick="downloadPdf()">הורד PDF</button>
-      <button type="button" class="secondary" onclick="emailPdf()">מייל ללקוח (תוכנת מייל)</button>
-      <button type="button" class="secondary" onclick="gmailPdf()">מייל ללקוח (Gmail באתר)</button>
       <button type="button" class="secondary" onclick="whatsappPdf()">וואטסאפ</button>
       <button type="button" class="success" onclick="sendReportAuto()">שלח דוח</button>
       <button type="button" class="secondary" onclick="confirmSent()">שלחתי בדרך אחרת (וואטסאפ וכו') — שמור בארכיון</button>
@@ -3645,7 +3643,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
   async function ccTest() {
     ccSaveFields();
     try { const r = await cloudCall('ping', {}, 30000); const me = (localStorage.getItem('senderReportEmail') || '').trim().toLowerCase(), ok = me && (me === String(r.mailAccount || '').toLowerCase() || (r.mailAliases || []).map(x => String(x).toLowerCase()).includes(me));
-      alert('החיבור תקין.\nתיקיית דוחות: ' + r.reports + '\nתיקיית גיבוי: ' + r.backup + '\n\nשליחת מייל: ' + (!me ? 'לא הוגדר מייל שליחה בהגדרות.' : ok ? 'תצא מהכתובת ' + me + ' ✔' : 'הכתובת ' + me + ' עדיין לא מוגדרת בג\'ימייל של חשבון הדרייב ("שלח דואר בתור"), לכן שליחה אוטומטית תיכשל עד שתגדיר.')); return true; }
+      alert('החיבור תקין.\nתיקיית דוחות: ' + r.reports + '\nתיקיית גיבוי: ' + r.backup + '\n\nשליחת מייל: ' + (!me ? 'לא הוגדר מייל שליחה בהגדרות.' : (r.mailAliases === undefined) ? 'הסקריפט שמותקן בגוגל הוא גרסה ישנה. צריך להדביק את Code.gs החדש ולפרוס "גרסה חדשה".' : r.mailError ? 'לסקריפט אין עדיין הרשאה לג\'ימייל. בעורך הסקריפט הרץ את הפונקציה authorizeMail ואשר את ההרשאה, ואז פרוס גרסה חדשה. (' + r.mailError + ')' : ok ? 'תצא מהכתובת ' + me + ' ✔' : 'הכתובת ' + me + ' עדיין לא מוגדרת בג\'ימייל של חשבון הדרייב ("שלח דואר בתור"), לכן שליחה אוטומטית תיכשל עד שתגדיר.')); return true; }
     catch (e) { alert('החיבור נכשל: ' + e.message + '\nבדוק את הכתובת (מסתיימת ב-/exec), את הסיסמה ואת ההרשאות "כל אחד" בפרסום.'); return false; }
   }
   async function ccBackupNow() {
