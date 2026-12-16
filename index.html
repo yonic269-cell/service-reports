@@ -478,7 +478,7 @@
           <th>כניסה</th>
           <th>יציאה</th>
           <th class="num">שעות</th>
-          <th>תיאור עבודה</th>
+          <th>הערות</th>
           <th class="no-print" style="width:60px;">מחק</th>
         </tr>
       </thead>
@@ -713,6 +713,16 @@
         <div id="ccMonthlyMsg" style="font-size:13px;margin-top:6px"></div>
       </div>
       <div style="border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin-bottom:10px">
+        <strong>ריכוז חודשי אליי</strong>
+        <div style="font-size:12.5px;color:#64748b;margin:4px 0 8px">ב-1 בכל חודש נשלח אליך מייל עם טבלה: לכל לקוח שורה לכל דוח (מספר דוח, שעות, נסיעות, חלקים) ושורת סה"כ.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="success" style="width:auto" onclick="ccSummary('summaryEnable')">הפעל</button>
+          <button type="button" class="secondary" style="width:auto" onclick="ccSummary('summaryDisable')">כבה</button>
+          <button type="button" class="secondary" style="width:auto" onclick="ccSummary('summarySendNow')">שלח לי עכשיו את החודש שעבר</button>
+        </div>
+        <div id="ccSummaryMsg" style="font-size:13px;margin-top:6px"></div>
+      </div>
+      <div style="border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin-bottom:10px">
         <strong>העלאת הארכיון הקיים לדרייב</strong>
         <div style="font-size:12.5px;color:#64748b;margin:4px 0 8px">דוחות וחשבוניות שנשמרו לפני החיבור יועלו לתיקיות החודשיות ויכנסו לאינדקס החיפוש. פעם אחת.</div>
         <button type="button" class="secondary" style="width:auto" onclick="ccUploadAll()">העלה את הכול</button> <span id="ccUploadMsg" style="font-size:13px"></span>
@@ -801,7 +811,7 @@ function addHourRow(row = {}) {
     <td><input type="time" value="${row.start || ""}" onchange="calcRowHours(this)" /></td>
     <td><input type="time" value="${row.end || ""}" onchange="calcRowHours(this)" /></td>
     <td class="num"><input type="number" step="0.5" min="0" value="${row.hours ?? ""}" oninput="calcTotals()" /></td>
-    <td><input type="text" value="${row.desc || ""}" placeholder="תיאור פעולה" /></td>
+    <td><input type="text" value="${row.desc || ""}" placeholder="הערות" /></td>
     <td class="no-print"><button type="button" class="secondary" onclick="this.closest('tr').remove();calcTotals();">X</button></td>
   `;
   tbody.appendChild(tr);
@@ -3732,6 +3742,17 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     try { await cloudSyncAll(); const r = await cloudCall('monthlySendNow', { month: monthlyPrev() }, 120000); $('ccMonthlyMsg').textContent = ''; alert(monthlyText(r)); }
     catch (e) { $('ccMonthlyMsg').textContent = ''; alert('השליחה נכשלה: ' + e.message); }
   }
+  async function ccSummary(act) {
+    ccSaveFields(); if (!cloudOn()) { alert('הענן לא פעיל או שאין חיבור.'); return; }
+    const msg = $('ccSummaryMsg'); msg.textContent = 'רגע…';
+    try {
+      if (act === 'summarySendNow') await cloudSyncAll();
+      const r = await cloudCall(act, { month: monthlyPrev() }, 120000); msg.textContent = '';
+      if (act === 'summaryEnable') alert('הופעל. הריכוז יישלח אליך ב-1 בכל חודש בבוקר.');
+      else if (act === 'summaryDisable') alert('כובה. הריכוז לא יישלח לבד.');
+      else alert(r.sent ? 'הריכוז נשלח אל ' + r.to : 'אין דוחות בחודש ' + r.month + ', לא נשלח כלום.');
+    } catch (e) { msg.textContent = ''; alert('לא הצליח: ' + e.message + (e.message === 'unknown_action' ? '\nצריך לעדכן את הסקריפט בדרייב (גרסה חדשה).' : '')); }
+  }
   async function ccBackupNow() {
     try { ccSaveFields(); if (!cloudOn()) { alert('הענן לא פעיל או שאין חיבור.'); return; } await cloudBackupNow(false); }
     catch (e) { alert('הגיבוי לדרייב נכשל: ' + e.message); }
@@ -3897,7 +3918,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
   }
 
   Object.assign(window, {
-    ccSyncNow: ccSyncNow, archSelChanged: archSelChanged, archSelAll: archSelAll, archDeleteSelected: archDeleteSelected, ccTest: ccTest, ccMonthlyPlan: ccMonthlyPlan, ccMonthlyEnable: ccMonthlyEnable, ccMonthlyDisable: ccMonthlyDisable, ccMonthlySend: ccMonthlySend, ccUploadAll: ccUploadAll, ccBackupNow: ccBackupNow, ccRestoreCloud: ccRestoreCloud, ccPrune: ccPrune, rangeClientChanged: rangeClientChanged, signRequest: signRequest, sendReportAuto: sendReportAuto, reportAutoMail: reportAutoMail, openSignModal: openSignModal, signShare: signShare, signWhatsapp: signWhatsapp, signMail: signMail, signCopy: signCopy, signCloseModal: signCloseModal, signCancelReq: signCancelReq, signDismiss: signDismiss, signShareSigned: signShareSigned, refreshSignStatus: refreshSignStatus, renderSignPending: renderSignPending, ccListBackups: ccListBackups, renderCloudStatus: renderCloudStatus, archiveCloudAction: archiveCloudAction, bulkAutoMail: bulkAutoMail, reportAutoMail: reportAutoMail, cloudSyncAll: cloudSyncAll,
+    ccSyncNow: ccSyncNow, archSelChanged: archSelChanged, archSelAll: archSelAll, archDeleteSelected: archDeleteSelected, ccTest: ccTest, ccMonthlyPlan: ccMonthlyPlan, ccMonthlyEnable: ccMonthlyEnable, ccMonthlyDisable: ccMonthlyDisable, ccMonthlySend: ccMonthlySend, ccSummary: ccSummary, ccUploadAll: ccUploadAll, ccBackupNow: ccBackupNow, ccRestoreCloud: ccRestoreCloud, ccPrune: ccPrune, rangeClientChanged: rangeClientChanged, signRequest: signRequest, sendReportAuto: sendReportAuto, reportAutoMail: reportAutoMail, openSignModal: openSignModal, signShare: signShare, signWhatsapp: signWhatsapp, signMail: signMail, signCopy: signCopy, signCloseModal: signCloseModal, signCancelReq: signCancelReq, signDismiss: signDismiss, signShareSigned: signShareSigned, refreshSignStatus: refreshSignStatus, renderSignPending: renderSignPending, ccListBackups: ccListBackups, renderCloudStatus: renderCloudStatus, archiveCloudAction: archiveCloudAction, bulkAutoMail: bulkAutoMail, reportAutoMail: reportAutoMail, cloudSyncAll: cloudSyncAll,
     listArchive: listArchive, listExpenses: listExpenses, toastMsg: toast,
     voiceCommand,
     parseReceipt,
