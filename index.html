@@ -697,6 +697,16 @@
       </div>
       <div id="ccStatus" style="font-size:13px;margin-bottom:12px"></div>
       <div style="border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin-bottom:10px">
+        <strong>שליחה חודשית ללקוחות</strong>
+        <div style="font-size:12.5px;color:#64748b;margin:4px 0 8px">ב-1 בכל חודש נשלח מייל אחד לכל לקוח עם כל הדוחות של החודש שעבר. דוח בלי חתימת לקוח לא נשלח, ותקבל מייל שמפרט אותו. הדוח יישלח בסיבוב הבא אחרי שייחתם.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="secondary" style="width:auto" onclick="ccMonthlyPlan()">הצג מה יישלח</button>
+          <button type="button" class="success" style="width:auto" onclick="ccMonthlyEnable()">הפעל שליחה אוטומטית</button>
+          <button type="button" class="secondary" style="width:auto" onclick="ccMonthlySend()">שלח עכשיו את החודש שעבר</button>
+        </div>
+        <div id="ccMonthlyMsg" style="font-size:13px;margin-top:6px"></div>
+      </div>
+      <div style="border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin-bottom:10px">
         <strong>העלאת הארכיון הקיים לדרייב</strong>
         <div style="font-size:12.5px;color:#64748b;margin:4px 0 8px">דוחות וחשבוניות שנשמרו לפני החיבור יועלו לתיקיות החודשיות ויכנסו לאינדקס החיפוש. פעם אחת.</div>
         <button type="button" class="secondary" style="width:auto" onclick="ccUploadAll()">העלה את הכול</button> <span id="ccUploadMsg" style="font-size:13px"></span>
@@ -1882,7 +1892,8 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
       docNumber: val('docNumber'), date: val('issueDate'), client: val('clientName'), email: val('clientEmail'),
       hours: parseFloat($('totalHours').textContent) || 0, parts: parseFloat($('totalParts').textContent) || 0,
       machine: val('machineInfo'), problem: val('workSummary'), treatment: val('treatmentDescription'),
-      detail: collectDetail()
+      detail: collectDetail(),
+      signed: isCanvasBlank(document.getElementById('sigClient')) ? '0' : '1'
     };
     let breaks = [];
     const sy = window.scrollY;
@@ -2025,7 +2036,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     try {
       await new Promise((res, rej) => {
         const t = db.transaction(['meta', 'files'], 'readwrite');
-        t.objectStore('meta').put({ id: id, docNumber: p.meta.docNumber, date: p.meta.date, client: p.meta.client, hours: p.meta.hours, parts: p.meta.parts, detail: p.meta.detail, machine: p.meta.machine, problem: p.meta.problem, treatment: p.meta.treatment, email: p.meta.email, name: p.name, size: p.blob.size, created: new Date().toISOString() });
+        t.objectStore('meta').put({ id: id, docNumber: p.meta.docNumber, date: p.meta.date, client: p.meta.client, hours: p.meta.hours, parts: p.meta.parts, detail: p.meta.detail, machine: p.meta.machine, problem: p.meta.problem, treatment: p.meta.treatment, email: p.meta.email, signed: p.meta.signed, name: p.name, size: p.blob.size, created: new Date().toISOString() });
         t.objectStore('files').put({ id: id, name: p.name, buf: buf });
         t.oncomplete = () => res();
         t.onerror = () => rej(t.error);
@@ -3232,7 +3243,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     if (!meta || !f || !f.buf) return false;
     const d = meta.detail || {};
     const m = { key: 'r' + id, docNumber: meta.docNumber, date: meta.date, client: meta.client, machine: meta.machine || '', problem: meta.problem || '', treatment: meta.treatment || '',
-      parts: partsText(d), work: workText(d), hours: Number(meta.hours) || 0, partsTotal: Number(meta.parts) || 0, detail: JSON.stringify(d).slice(0, 45000) };
+      parts: partsText(d), work: workText(d), hours: Number(meta.hours) || 0, partsTotal: Number(meta.parts) || 0, detail: JSON.stringify(d).slice(0, 45000), signed: meta.signed == null ? '' : String(meta.signed) };
     const res = await cloudCall('saveReport', { name: meta.name, meta: m, b64: await blobToB64(new Blob([f.buf], { type: 'application/pdf' })) }, 90000);
     await dbPut('meta', Object.assign({}, await dbGet('meta', id), { cloudId: res.fileId }));
     return true;
@@ -3501,7 +3512,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
   function cloudMetaFrom(m, id) {
     const d = m.detail || {};
     return { key: 'r' + id, docNumber: m.docNumber, date: m.date, client: m.client, machine: m.machine || '', problem: m.problem || '', treatment: m.treatment || '',
-      parts: partsText(d), work: workText(d), hours: Number(m.hours) || 0, partsTotal: Number(m.parts) || 0, detail: JSON.stringify(d).slice(0, 45000) };
+      parts: partsText(d), work: workText(d), hours: Number(m.hours) || 0, partsTotal: Number(m.parts) || 0, detail: JSON.stringify(d).slice(0, 45000), signed: m.signed == null ? '' : String(m.signed) };
   }
 
   async function signRequest() {
@@ -3650,6 +3661,35 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     try { const r = await cloudCall('ping', {}, 30000); const me = (localStorage.getItem('senderReportEmail') || '').trim().toLowerCase(), ok = me && (me === String(r.mailAccount || '').toLowerCase() || (r.mailAliases || []).map(x => String(x).toLowerCase()).includes(me));
       alert('החיבור תקין.\nתיקיית דוחות: ' + r.reports + '\nתיקיית גיבוי: ' + r.backup + '\n\nשליחת מייל: ' + (!me ? 'לא הוגדר מייל שליחה בהגדרות.' : (r.mailAliases === undefined) ? 'הסקריפט שמותקן בגוגל הוא גרסה ישנה. צריך להדביק את Code.gs החדש ולפרוס "גרסה חדשה".' : r.mailError ? 'לסקריפט אין עדיין הרשאה לג\'ימייל. בעורך הסקריפט הרץ את הפונקציה authorizeMail ואשר את ההרשאה, ואז פרוס גרסה חדשה. (' + r.mailError + ')' : ok ? 'תצא מהכתובת ' + me + ' ✔' : 'הכתובת ' + me + ' עדיין לא מוגדרת בג\'ימייל של חשבון הדרייב ("שלח דואר בתור"), לכן שליחה אוטומטית תיכשל עד שתגדיר.')); return true; }
     catch (e) { alert('החיבור נכשל: ' + e.message + '\nבדוק את הכתובת (מסתיימת ב-/exec), את הסיסמה ואת ההרשאות "כל אחד" בפרסום.'); return false; }
+  }
+  function monthlyPrev() { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
+  function monthlyText(r) {
+    const L = ['חודש ' + r.month + (r.dry ? ' (תצוגה בלבד, שום דבר לא נשלח)' : ''), ''];
+    (r.sent || []).forEach(x => L.push((r.dry ? 'יישלח: ' : 'נשלח: ') + x.client + ' אל ' + x.to + ' (דוחות ' + x.docs.join(', ') + ')'));
+    (r.held || []).forEach(x => L.push('לא יישלח, אין חתימה: דוח ' + x.docNumber + ' (' + x.client + ')'));
+    (r.noMail || []).forEach(x => L.push('אין מייל תקין ללקוח ' + x.client + ' (דוחות ' + x.docs.join(', ') + ')'));
+    (r.errors || []).forEach(x => L.push('שגיאה ב-' + x.client + ': ' + x.error));
+    if ((r.unknownSigned || []).length) L.push('', 'דוחות שנוצרו לפני התוספת, לא ידוע אם נחתמו, ויישלחו: ' + r.unknownSigned.join(', '));
+    if (L.length === 2) L.push('אין דוחות לשליחה בחודש הזה.');
+    return L.join('\n');
+  }
+  async function ccMonthlyPlan() {
+    ccSaveFields(); if (!cloudOn()) { alert('הענן לא פעיל או שאין חיבור.'); return; }
+    $('ccMonthlyMsg').textContent = 'בודק…';
+    try { await cloudSyncAll(); const r = await cloudCall('monthlyPlan', { month: monthlyPrev() }, 60000); $('ccMonthlyMsg').textContent = ''; alert(monthlyText(r)); }
+    catch (e) { $('ccMonthlyMsg').textContent = ''; alert('הבדיקה נכשלה: ' + e.message + (e.message === 'unknown_action' ? '\nצריך לעדכן את הסקריפט בדרייב (גרסה חדשה).' : '')); }
+  }
+  async function ccMonthlyEnable() {
+    ccSaveFields(); if (!cloudOn()) { alert('הענן לא פעיל או שאין חיבור.'); return; }
+    try { await cloudCall('monthlyEnable', {}, 30000); alert('השליחה האוטומטית הופעלה. היא תרוץ ב-1 בכל חודש בבוקר.'); }
+    catch (e) { alert('ההפעלה נכשלה: ' + e.message + (e.message === 'unknown_action' ? '\nצריך לעדכן את הסקריפט בדרייב (גרסה חדשה).' : '')); }
+  }
+  async function ccMonthlySend() {
+    ccSaveFields(); if (!cloudOn()) { alert('הענן לא פעיל או שאין חיבור.'); return; }
+    if (!confirm('לשלוח עכשיו ללקוחות את הדוחות של ' + monthlyPrev() + '?\nמומלץ קודם ללחוץ "הצג מה יישלח".')) return;
+    $('ccMonthlyMsg').textContent = 'שולח…';
+    try { await cloudSyncAll(); const r = await cloudCall('monthlySendNow', { month: monthlyPrev() }, 120000); $('ccMonthlyMsg').textContent = ''; alert(monthlyText(r)); }
+    catch (e) { $('ccMonthlyMsg').textContent = ''; alert('השליחה נכשלה: ' + e.message); }
   }
   async function ccBackupNow() {
     try { ccSaveFields(); if (!cloudOn()) { alert('הענן לא פעיל או שאין חיבור.'); return; } await cloudBackupNow(false); }
@@ -3811,7 +3851,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
   }
 
   Object.assign(window, {
-    ccSyncNow: ccSyncNow, ccTest: ccTest, ccUploadAll: ccUploadAll, ccBackupNow: ccBackupNow, ccRestoreCloud: ccRestoreCloud, ccPrune: ccPrune, rangeClientChanged: rangeClientChanged, signRequest: signRequest, sendReportAuto: sendReportAuto, reportAutoMail: reportAutoMail, openSignModal: openSignModal, signShare: signShare, signWhatsapp: signWhatsapp, signMail: signMail, signCopy: signCopy, signCloseModal: signCloseModal, signCancelReq: signCancelReq, signDismiss: signDismiss, signShareSigned: signShareSigned, refreshSignStatus: refreshSignStatus, renderSignPending: renderSignPending, ccListBackups: ccListBackups, renderCloudStatus: renderCloudStatus, archiveCloudAction: archiveCloudAction, bulkAutoMail: bulkAutoMail, reportAutoMail: reportAutoMail, cloudSyncAll: cloudSyncAll,
+    ccSyncNow: ccSyncNow, ccTest: ccTest, ccMonthlyPlan: ccMonthlyPlan, ccMonthlyEnable: ccMonthlyEnable, ccMonthlySend: ccMonthlySend, ccUploadAll: ccUploadAll, ccBackupNow: ccBackupNow, ccRestoreCloud: ccRestoreCloud, ccPrune: ccPrune, rangeClientChanged: rangeClientChanged, signRequest: signRequest, sendReportAuto: sendReportAuto, reportAutoMail: reportAutoMail, openSignModal: openSignModal, signShare: signShare, signWhatsapp: signWhatsapp, signMail: signMail, signCopy: signCopy, signCloseModal: signCloseModal, signCancelReq: signCancelReq, signDismiss: signDismiss, signShareSigned: signShareSigned, refreshSignStatus: refreshSignStatus, renderSignPending: renderSignPending, ccListBackups: ccListBackups, renderCloudStatus: renderCloudStatus, archiveCloudAction: archiveCloudAction, bulkAutoMail: bulkAutoMail, reportAutoMail: reportAutoMail, cloudSyncAll: cloudSyncAll,
     listArchive: listArchive, listExpenses: listExpenses, toastMsg: toast,
     voiceCommand,
     parseReceipt,
@@ -4060,7 +4100,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     const q = keyOf(($('custSearch') || {}).value), list = $('custList'); if (!list) return;
     const cs = Object.entries(customers).filter(([k, c]) => !q || k.indexOf(q) >= 0).sort((a, b) => a[1].name.localeCompare(b[1].name, 'he'));
     list.innerHTML = cs.length ? cs.map(([k, c]) => '<div class="cust-card" data-k="' + esc(k) + '"><strong>' + esc(c.name) + '</strong>' +
-      '<input type="email" data-f="email" placeholder="מייל" value="' + esc(c.email) + '"><input type="text" data-f="location" placeholder="מקום / כתובת" value="' + esc(c.location) + '">' +
+      '<input type="email" data-f="email" placeholder="מייל" value="' + esc(c.email) + '"><input type="email" data-f="monthlyEmail" placeholder="מייל לשליחה חודשית (רק אם שונה מהמייל למעלה, למשל הנהלת חשבונות)" value="' + esc(c.monthlyEmail || '') + '"><input type="text" data-f="location" placeholder="מקום / כתובת" value="' + esc(c.location) + '">' +
       '<input type="text" data-f="contact" placeholder="איש קשר" value="' + esc(c.contact) + '"><textarea data-f="machines" rows="3" placeholder="מכונות, אחת בכל שורה">' + esc((c.machines || []).join('\n')) + '</textarea>' +
       '<button type="button" class="secondary" data-del="1" style="width:auto">מחק לקוח</button></div>').join('') : '<p>אין לקוחות עדיין. הם יתווספו אוטומטית עם הדוחות.</p>';
   }
