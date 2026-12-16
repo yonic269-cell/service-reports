@@ -3795,9 +3795,14 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
   function voiceCommand(spoken) {
     const t = String(spoken || '').replace(/["'״׳`.,!?]/g, '').replace(/\s+/g, ' ').trim();
     const verb = /^(?:(?:אני רוצה|בבקשה|בועה|תוכלי|אפשר)\s+)?(?:ת?פתח[י]?|ה?צג[י]?|ת?ציג[י]?|ת?ראה|ת?ראי|ה?כן|ת?כין|ת?כיני|ה?כיני|עבור|עברי|ת?שלח[י]?|שלח[י]?|ת?יצור|צור|צרי|סגור|ת?סגור|סגרי|הורד[י]?|ת?ורד[י]?|גבה|ת?גבה|גבי)/;
-    const sm = t.match(/^(?:ת?חפש[י]?\s+(?:בארכיון|דוח(?:ות)?)|חיפוש(?:\s+בארכיון)?)\s+(.+)$/);
-    if (sm) {
-      return (async () => { openTab('archiveTab'); $('archSearch').value = sm[1]; $('archFrom').value = ''; $('archTo').value = ''; await renderArchive(); return $('archCount').textContent ? 'חיפוש "' + sm[1] + '": ' + $('archCount').textContent + '.' : 'חיפוש "' + sm[1] + '".'; })().catch(e => 'החיפוש נכשל: ' + e.message);
+    /* חיפוש בארכיון: "חפש דוח 4139", "חפש כבל אנקודר אצל אלפא", "אני רוצה לחפש חלק דרייבר אצל לקוח בטא", "חיפוש אלפא".
+       "חפש" לבד בתחילת משפט נחשב לפקודה רק אם אחריו מילת חיפוש (דוח/חלק/מספר/אצל/לקוח/בארכיון), כדי לא לחטוף הכתבה רגילה */
+    const sv = t.match(/^(?:(?:אני רוצה|בבקשה|בועה)\s+)?(?:ל?ת?חפש[י]?|מצא[י]?|תמצא[י]?|חיפוש)\s+(.+)$/);
+    if (sv && (/^חיפוש/.test(t) || /^(?:בארכיון|דוח|דוחות|חלק|חלקים|מספר|אצל|לקוח)(?:\s|$)/.test(sv[1]) || /(?:^|\s)אצל\s/.test(sv[1]))) {
+      const FILL = ['בארכיון', 'דוח', 'דוחות', 'הדוח', 'חלק', 'חלקים', 'מספר', 'אצל', 'של', 'לקוח', 'ללקוח', 'עבור', 'את'];
+      const sq = sv[1].split(' ').filter(w => w && FILL.indexOf(w) < 0).join(' ');
+      if (!sq) return Promise.resolve('מה לחפש? למשל: חפש דוח 4139, או חפש כבל אנקודר אצל אלפא.');
+      return (async () => { openTab('archiveTab'); $('archSearch').value = sq; $('archFrom').value = ''; $('archTo').value = ''; await renderArchive(); return $('archCount').textContent ? 'חיפוש "' + sq + '": ' + $('archCount').textContent + '.' : 'חיפוש "' + sq + '".'; })().catch(e => 'החיפוש נכשל: ' + e.message);
     }
     const nav = voiceNav(t); if (nav) return nav.catch(e => 'הפעולה נכשלה: ' + (e && e.message || e));
     if (!verb.test(t)) return null;
