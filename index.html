@@ -1281,7 +1281,12 @@ function fillCurrentStep(spoken) {
   let text = spoken.trim();
   if (currentStep.label && text.startsWith(currentStep.label + ' ')) text = text.slice(currentStep.label.length).trim(); /* לא מקלידים את שם הקטגוריה */
   if (!text) return;
-  el.value = el.value ? el.value.replace(/\s+$/, '') + ' ' + text : text;
+  /* "שורה חדשה" / "ירידת שורה" = ירידת שורה בתיבות הטקסט הגדולות (בשדה רגיל של שורה אחת - רווח) */
+  const isTA = el.tagName === 'TEXTAREA';
+  text = text.replace(/\s*(?:שורה חדשה|שורה הבאה|ירידת שורה)\s*/g, isTA ? '\u0001' : ' ').trim();
+  if (!text) return;
+  const base = el.value.replace(/[ \t]+$/, '');
+  el.value = base ? base + ((base.endsWith('\n') || text.charAt(0) === '\u0001') ? '' : ' ') + text.replace(/\u0001/g, '\n') : text.replace(/\u0001/g, '\n').replace(/^\n+/, '');
   el.dispatchEvent(new Event('input', { bubbles: true }));
   el.dispatchEvent(new Event('change', { bubbles: true }));
   promptEl.textContent = `מולא ${currentStep.label}. המשך לדבר או אמור "הבא".`;
