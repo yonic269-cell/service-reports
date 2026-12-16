@@ -4114,7 +4114,19 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
       customers[k][f] = t.type === 'checkbox' ? t.checked : f === 'machines' ? t.value.split('\n').map(norm).filter(Boolean) : norm(t.value);
       saveCust(); refreshLists();
     });
-    panel.addEventListener('click', e => {
+    panel.addEventListener('click', async e => {
+      const pk = e.target.closest('[data-pick]');
+      if (pk) {
+        if (!('contacts' in navigator) || !('ContactsManager' in window)) { alert('בחירת איש קשר מהטלפון זמינה ב-Chrome באנדרואיד בלבד. אפשר להקליד את כתובת המייל ידנית.'); return; }
+        try {
+          const res = await navigator.contacts.select(['name', 'email'], { multiple: false });
+          if (!res || !res.length) return;
+          const emails = (res[0].email || []).filter(Boolean), nm = (res[0].name || [])[0] || '';
+          if (!emails.length) { alert('לאיש הקשר' + (nm ? ' ' + nm : '') + ' אין כתובת מייל.'); return; }
+          const inp = pk.parentElement.querySelector('input'); inp.value = emails[0]; inp.dispatchEvent(new Event('change', { bubbles: true }));
+        } catch (err) { if (err && err.name !== 'AbortError') alert('לא ניתן לפתוח את אנשי הקשר: ' + err.message); }
+        return;
+      }
       const b = e.target.closest('[data-del]'); if (!b) return;
       const k = b.closest('.cust-card').dataset.k;
       if (confirm('למחוק את הלקוח ' + customers[k].name + '? (הדוחות בארכיון לא יימחקו)')) { delete customers[k]; saveCust(); refreshLists(); renderCustomers(); }
@@ -4125,8 +4137,8 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     const cs = Object.entries(customers).filter(([k, c]) => !q || k.indexOf(q) >= 0).sort((a, b) => a[1].name.localeCompare(b[1].name, 'he'));
     const lb = 'display:block;font-size:13px;font-weight:600;margin:8px 0 2px';
     list.innerHTML = cs.length ? cs.map(([k, c]) => '<div class="cust-card" data-k="' + esc(k) + '"><strong style="font-size:16px">' + esc(c.name) + '</strong>' +
-      '<label style="' + lb + '">מייל למנהל (דוחות בודדים)</label><input type="email" data-f="email" placeholder="name@company.com" value="' + esc(c.email) + '">' +
-      '<label style="' + lb + '">מייל מרוכז חודשי (הנהלת חשבונות)</label><input type="email" data-f="monthlyEmail" placeholder="אם ריק: נשלח למייל למעלה" value="' + esc(c.monthlyEmail || '') + '">' +
+      '<label style="' + lb + '">מייל למנהל (דוחות בודדים)</label><div style="display:flex;gap:6px;align-items:center"><input type="email" data-f="email" placeholder="name@company.com" value="' + esc(c.email) + '" style="flex:1;min-width:0"><button type="button" class="secondary" data-pick="email" style="width:auto;padding:4px 10px;font-size:12px;white-space:nowrap;margin:0">בחר מאנשי קשר</button></div>' +
+      '<label style="' + lb + '">מייל מרוכז חודשי (הנהלת חשבונות)</label><div style="display:flex;gap:6px;align-items:center"><input type="email" data-f="monthlyEmail" placeholder="אם ריק: נשלח למייל למעלה" value="' + esc(c.monthlyEmail || '') + '" style="flex:1;min-width:0"><button type="button" class="secondary" data-pick="monthlyEmail" style="width:auto;padding:4px 10px;font-size:12px;white-space:nowrap;margin:0">בחר מאנשי קשר</button></div>' +
       '<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:10px 0"><input type="checkbox" data-f="monthlyOn" style="width:auto"' + (c.monthlyOn === true ? ' checked' : '') + '> שליחה חודשית אוטומטית</label>' +
       '<details style="margin:6px 0"><summary style="cursor:pointer;font-size:13px;color:#475569">עוד פרטים</summary>' +
       '<input type="text" data-f="location" placeholder="מקום / כתובת" value="' + esc(c.location) + '"><input type="text" data-f="contact" placeholder="איש קשר" value="' + esc(c.contact) + '"></details>' +
