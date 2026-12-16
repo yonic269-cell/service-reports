@@ -698,10 +698,11 @@
       <div id="ccStatus" style="font-size:13px;margin-bottom:12px"></div>
       <div style="border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin-bottom:10px">
         <strong>שליחה חודשית ללקוחות</strong>
-        <div style="font-size:12.5px;color:#64748b;margin:4px 0 8px">ב-1 בכל חודש נשלח מייל אחד לכל לקוח עם כל הדוחות של החודש שעבר. דוח בלי חתימת לקוח לא נשלח, ותקבל מייל שמפרט אותו. הדוח יישלח בסיבוב הבא אחרי שייחתם.</div>
+        <div style="font-size:12.5px;color:#64748b;margin:4px 0 8px">ב-1 בכל חודש נשלח מייל אחד לכל לקוח שהשליחה החודשית מופעלת אצלו (בכרטיס הלקוח), עם כל הדוחות של החודש שעבר. דוח בלי חתימת לקוח לא נשלח, ותקבל מייל שמפרט אותו. הדוח יישלח בסיבוב הבא אחרי שייחתם.</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button type="button" class="secondary" style="width:auto" onclick="ccMonthlyPlan()">הצג מה יישלח</button>
           <button type="button" class="success" style="width:auto" onclick="ccMonthlyEnable()">הפעל שליחה אוטומטית</button>
+          <button type="button" class="secondary" style="width:auto" onclick="ccMonthlyDisable()">כבה שליחה אוטומטית</button>
           <button type="button" class="secondary" style="width:auto" onclick="ccMonthlySend()">שלח עכשיו את החודש שעבר</button>
         </div>
         <div id="ccMonthlyMsg" style="font-size:13px;margin-top:6px"></div>
@@ -3669,8 +3670,10 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     (r.held || []).forEach(x => L.push('לא יישלח, אין חתימה: דוח ' + x.docNumber + ' (' + x.client + ')'));
     (r.noMail || []).forEach(x => L.push('אין מייל תקין ללקוח ' + x.client + ' (דוחות ' + x.docs.join(', ') + ')'));
     (r.errors || []).forEach(x => L.push('שגיאה ב-' + x.client + ': ' + x.error));
+    (r.off || []).forEach(x => L.push('כבוי (לא יישלח): ' + x.client));
     if ((r.unknownSigned || []).length) L.push('', 'דוחות שנוצרו לפני התוספת, לא ידוע אם נחתמו, ויישלחו: ' + r.unknownSigned.join(', '));
     if (L.length === 2) L.push('אין דוחות לשליחה בחודש הזה.');
+    else if (!(r.sent || []).length && !(r.held || []).length && (r.off || []).length) L.push('', 'אצל כל הלקוחות השליחה החודשית כבויה. הפעל אותה בכרטיס הלקוח.');
     return L.join('\n');
   }
   async function ccMonthlyPlan() {
@@ -3683,6 +3686,11 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     ccSaveFields(); if (!cloudOn()) { alert('הענן לא פעיל או שאין חיבור.'); return; }
     try { await cloudCall('monthlyEnable', {}, 30000); alert('השליחה האוטומטית הופעלה. היא תרוץ ב-1 בכל חודש בבוקר.'); }
     catch (e) { alert('ההפעלה נכשלה: ' + e.message + (e.message === 'unknown_action' ? '\nצריך לעדכן את הסקריפט בדרייב (גרסה חדשה).' : '')); }
+  }
+  async function ccMonthlyDisable() {
+    ccSaveFields(); if (!cloudOn()) { alert('הענן לא פעיל או שאין חיבור.'); return; }
+    try { await cloudCall('monthlyDisable', {}, 30000); alert('השליחה האוטומטית כבויה. שום דבר לא יישלח לבד בתחילת החודש.'); }
+    catch (e) { alert('הכיבוי נכשל: ' + e.message + (e.message === 'unknown_action' ? '\nצריך לעדכן את הסקריפט בדרייב (גרסה חדשה).' : '')); }
   }
   async function ccMonthlySend() {
     ccSaveFields(); if (!cloudOn()) { alert('הענן לא פעיל או שאין חיבור.'); return; }
@@ -3856,7 +3864,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
   }
 
   Object.assign(window, {
-    ccSyncNow: ccSyncNow, ccTest: ccTest, ccMonthlyPlan: ccMonthlyPlan, ccMonthlyEnable: ccMonthlyEnable, ccMonthlySend: ccMonthlySend, ccUploadAll: ccUploadAll, ccBackupNow: ccBackupNow, ccRestoreCloud: ccRestoreCloud, ccPrune: ccPrune, rangeClientChanged: rangeClientChanged, signRequest: signRequest, sendReportAuto: sendReportAuto, reportAutoMail: reportAutoMail, openSignModal: openSignModal, signShare: signShare, signWhatsapp: signWhatsapp, signMail: signMail, signCopy: signCopy, signCloseModal: signCloseModal, signCancelReq: signCancelReq, signDismiss: signDismiss, signShareSigned: signShareSigned, refreshSignStatus: refreshSignStatus, renderSignPending: renderSignPending, ccListBackups: ccListBackups, renderCloudStatus: renderCloudStatus, archiveCloudAction: archiveCloudAction, bulkAutoMail: bulkAutoMail, reportAutoMail: reportAutoMail, cloudSyncAll: cloudSyncAll,
+    ccSyncNow: ccSyncNow, ccTest: ccTest, ccMonthlyPlan: ccMonthlyPlan, ccMonthlyEnable: ccMonthlyEnable, ccMonthlyDisable: ccMonthlyDisable, ccMonthlySend: ccMonthlySend, ccUploadAll: ccUploadAll, ccBackupNow: ccBackupNow, ccRestoreCloud: ccRestoreCloud, ccPrune: ccPrune, rangeClientChanged: rangeClientChanged, signRequest: signRequest, sendReportAuto: sendReportAuto, reportAutoMail: reportAutoMail, openSignModal: openSignModal, signShare: signShare, signWhatsapp: signWhatsapp, signMail: signMail, signCopy: signCopy, signCloseModal: signCloseModal, signCancelReq: signCancelReq, signDismiss: signDismiss, signShareSigned: signShareSigned, refreshSignStatus: refreshSignStatus, renderSignPending: renderSignPending, ccListBackups: ccListBackups, renderCloudStatus: renderCloudStatus, archiveCloudAction: archiveCloudAction, bulkAutoMail: bulkAutoMail, reportAutoMail: reportAutoMail, cloudSyncAll: cloudSyncAll,
     listArchive: listArchive, listExpenses: listExpenses, toastMsg: toast,
     voiceCommand,
     parseReceipt,
@@ -4080,7 +4088,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     tabBar.insertBefore(btn, bb || null);
     const panel = document.createElement('div');
     panel.id = 'custTab'; panel.className = 'tab-panel';
-    panel.innerHTML = '<p style="font-size:13px;color:var(--muted);">הלקוחות נשמרים אוטומטית מהדוחות. כאן אפשר לתקן פרטים, להוסיף מכונות ולמחוק.</p>' +
+    panel.innerHTML = '<p style="font-size:13px;color:var(--muted);">הלקוחות נשמרים אוטומטית מהדוחות. לכל לקוח: מייל למנהל, מייל מרוכז חודשי, ומתג להפעלת שליחה חודשית אוטומטית.</p>' +
       '<div style="display:flex;gap:8px;margin-bottom:10px"><button type="button" class="success" id="custAdd" style="width:auto">+ לקוח חדש</button><input type="text" id="custSearch" placeholder="חיפוש לקוח…" style="flex:1"></div><div id="custList"></div>';
     backupTab.parentElement.insertBefore(panel, backupTab);
     $('custAdd').addEventListener('click', () => {
@@ -4092,7 +4100,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     panel.addEventListener('change', e => {
       const t = e.target, k = t.closest('.cust-card') && t.closest('.cust-card').dataset.k; if (!k || !customers[k]) return;
       const f = t.dataset.f;
-      customers[k][f] = f === 'machines' ? t.value.split('\n').map(norm).filter(Boolean) : norm(t.value);
+      customers[k][f] = t.type === 'checkbox' ? t.checked : f === 'machines' ? t.value.split('\n').map(norm).filter(Boolean) : norm(t.value);
       saveCust(); refreshLists();
     });
     panel.addEventListener('click', e => {
@@ -4104,9 +4112,13 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
   function renderCustomers() {
     const q = keyOf(($('custSearch') || {}).value), list = $('custList'); if (!list) return;
     const cs = Object.entries(customers).filter(([k, c]) => !q || k.indexOf(q) >= 0).sort((a, b) => a[1].name.localeCompare(b[1].name, 'he'));
-    list.innerHTML = cs.length ? cs.map(([k, c]) => '<div class="cust-card" data-k="' + esc(k) + '"><strong>' + esc(c.name) + '</strong>' +
-      '<input type="email" data-f="email" placeholder="מייל" value="' + esc(c.email) + '"><input type="email" data-f="monthlyEmail" placeholder="מייל לשליחה חודשית (רק אם שונה מהמייל למעלה, למשל הנהלת חשבונות)" value="' + esc(c.monthlyEmail || '') + '"><input type="text" data-f="location" placeholder="מקום / כתובת" value="' + esc(c.location) + '">' +
-      '<input type="text" data-f="contact" placeholder="איש קשר" value="' + esc(c.contact) + '"><textarea data-f="machines" rows="3" placeholder="מכונות, אחת בכל שורה">' + esc((c.machines || []).join('\n')) + '</textarea>' +
+    const lb = 'display:block;font-size:13px;font-weight:600;margin:8px 0 2px';
+    list.innerHTML = cs.length ? cs.map(([k, c]) => '<div class="cust-card" data-k="' + esc(k) + '"><strong style="font-size:16px">' + esc(c.name) + '</strong>' +
+      '<label style="' + lb + '">מייל למנהל (דוחות בודדים)</label><input type="email" data-f="email" placeholder="name@company.com" value="' + esc(c.email) + '">' +
+      '<label style="' + lb + '">מייל מרוכז חודשי (הנהלת חשבונות)</label><input type="email" data-f="monthlyEmail" placeholder="אם ריק: נשלח למייל למעלה" value="' + esc(c.monthlyEmail || '') + '">' +
+      '<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:10px 0"><input type="checkbox" data-f="monthlyOn" style="width:auto"' + (c.monthlyOn === true ? ' checked' : '') + '> שליחה חודשית אוטומטית</label>' +
+      '<details style="margin:6px 0"><summary style="cursor:pointer;font-size:13px;color:#475569">עוד פרטים</summary>' +
+      '<input type="text" data-f="location" placeholder="מקום / כתובת" value="' + esc(c.location) + '"><input type="text" data-f="contact" placeholder="איש קשר" value="' + esc(c.contact) + '"><textarea data-f="machines" rows="3" placeholder="מכונות, אחת בכל שורה">' + esc((c.machines || []).join('\n')) + '</textarea></details>' +
       '<button type="button" class="secondary" data-del="1" style="width:auto">מחק לקוח</button></div>').join('') : '<p>אין לקוחות עדיין. הם יתווספו אוטומטית עם הדוחות.</p>';
   }
 
