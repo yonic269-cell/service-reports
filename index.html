@@ -4069,7 +4069,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
   const backupTab = $('backupTab');
   if (tabBar && backupTab) {
     const btn = document.createElement('button');
-    btn.type = 'button'; btn.className = 'tab-btn'; btn.textContent = 'לקוחות ומכונות';
+    btn.type = 'button'; btn.className = 'tab-btn'; btn.textContent = 'לקוחות';
     btn.addEventListener('click', () => { switchTab('custTab', btn); renderCustomers(); });
     const bb = Array.prototype.find.call(tabBar.querySelectorAll('.tab-btn'), b => /גיבוי/.test(b.textContent));
     tabBar.insertBefore(btn, bb || null);
