@@ -704,8 +704,10 @@
 
     <div id="cloudTab" class="tab-panel">
       <p style="font-size:13px;color:var(--muted);margin-top:0">חיבור לגוגל דרייב דרך הסקריפט שהוכן במשתמש הדרייב שלך. אחרי החיבור: כל דוח נשמר בתיקיית החודש בדרייב, החיפוש מחפש בדרייב, וכל המכשירים מסתנכרנים.</p>
+      <details style="margin:8px 0;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px"><summary style="cursor:pointer;font-weight:700;font-size:14px">כתובת הסקריפט וסיסמת החיבור (סגור כדי לא לשנות בטעות)</summary>
       <div class="field"><label>כתובת הסקריפט (מסתיימת ב-/exec)</label><input type="url" id="ccUrl" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec" /></div>
       <div class="field"><label>סיסמת החיבור (אותה סיסמה שהוגדרה בסקריפט)</label><input type="password" id="ccKey" dir="ltr" /></div>
+      </details>
       <label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:8px 0"><input type="checkbox" id="ccOn" style="width:auto"> הפעל סנכרון עם הדרייב</label>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
         <button type="button" class="secondary" style="width:auto" onclick="ccTest()">בדוק חיבור</button>
