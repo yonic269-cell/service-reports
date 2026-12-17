@@ -204,6 +204,7 @@
     gap: 12px;
   }
   .grid-2.grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .grid-2.grid-4 .span2 { grid-column: span 2; }
   .field {
     display: flex;
     flex-direction: column;
@@ -338,6 +339,7 @@
     .grid-2, .grid-2.grid-4, .sig-grid {
       grid-template-columns: 1fr;
     }
+    .grid-2.grid-4 .span2 { grid-column: auto; }
   }
 
   @media print {
@@ -440,9 +442,17 @@
         <label>מייל לקוח / ספק</label>
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;direction:rtl;"><input type="email" id="clientEmail" placeholder="name@company.com" style="flex:1 1 100%;min-width:0;" /><button type="button" id="pickContactEmailBtn" style="width:auto;padding:4px 10px;font-size:12px;white-space:nowrap;">בחר מאנשי קשר</button></div>
               </div>
-      <div class="field" style="grid-column:1 / -1">
-        <label>סוג מכונה / בקר / מספר מכונה</label>
-        <input type="text" id="machineInfo" placeholder="לדוגמה: CNC / Fanuc / מכונה #2" />
+      <div class="field span2">
+        <label>סוג מכונה</label>
+        <input type="text" id="machineInfo" placeholder="לדוגמה: CNC / Fanuc" />
+      </div>
+      <div class="field">
+        <label>דגם</label>
+        <input type="text" id="machineModel" placeholder="דגם" />
+      </div>
+      <div class="field">
+        <label>סידורי מכונה</label>
+        <input type="text" id="machineSerial" placeholder="מספר סידורי" />
       </div>
       <div class="field" style="display:none">
         <label>נסיעות (זמן / ק"מ)</label>
@@ -878,7 +888,7 @@ function getSummaryText() {
   const date = document.getElementById("issueDate").value;
   const client = document.getElementById("clientName").value;
   const loc = document.getElementById("serviceLocation").value;
-  const machine = document.getElementById("machineInfo").value;
+  const machine = machineFull();
   const hours = document.getElementById("totalHours").textContent;
   const parts = document.getElementById("totalParts").textContent;
   const summary = document.getElementById("workSummary").value;
@@ -909,6 +919,8 @@ function newReport() {
   document.getElementById("clientEmail").value = "";
   document.getElementById("serviceLocation").value = "";
   document.getElementById("machineInfo").value = "";
+  document.getElementById("machineModel").value = "";
+  document.getElementById("machineSerial").value = "";
   document.getElementById("siteContact").value = "";
   document.getElementById("travelInfo").value = "";
   document.getElementById("workSummary").value = "";
@@ -1093,7 +1105,7 @@ async function advanceDocNumberAfterSend() {
         nextNumber: nextNum,
         clientName: document.getElementById('clientName')?.value || '',
         clientEmail: document.getElementById('clientEmail')?.value || '',
-        machine: document.getElementById('machineInfo')?.value || '',
+        machine: machineFull(),
         timestamp: new Date().toISOString()
       })
     });
@@ -1112,6 +1124,8 @@ window.addEventListener('DOMContentLoaded', () => {
     { label: 'מקום השירות', ids: ['serviceLocation'], keywords: ['מקום השירות', 'מקום', 'כתובת'] },
     { label: 'איש קשר באתר', ids: ['siteContact'], keywords: ['איש קשר'] },
     { label: 'סוג מכונה', ids: ['machineInfo'], keywords: ['סוג מכונה', 'מכונה', 'בקר'] },
+    { label: 'דגם', ids: ['machineModel'], keywords: ['דגם'] },
+    { label: 'סידורי מכונה', ids: ['machineSerial'], keywords: ['סידורי מכונה', 'מספר סידורי', 'סידורי'] },
     { label: 'מספר הזמנה', ids: ['orderNumber'], keywords: ['מספר הזמנה', 'הזמנה'] },
     { label: 'תיאור הבעיה', ids: ['workSummary'], keywords: ['תיאור הבעיה', 'בעיה', 'תקלה'] },
     { label: 'תיאור הטיפול', ids: ['treatmentDescription'], keywords: ['תיאור הטיפול', 'טיפול', 'פתרון'] },
@@ -1585,11 +1599,14 @@ setWaitingForCategory('לחץ "דבר" ואמור איזו קטגוריה למל
 
 <script>
 /* עזרי מספור + טיוטה אוטומטית */
+function machineFull() {
+  return ["machineInfo", "machineModel", "machineSerial"].map(function (i) { var e = document.getElementById(i); return e ? String(e.value).trim() : ""; }).filter(Boolean).join(" / ");
+}
 function fmtDocNum(n) { return String(n).padStart(5, "0"); }
 
 const DRAFT_KEY = "yoni_service_draft_v1";
 const DRAFT_FIELDS = ["docNumber","orderNumber","issueDate","clientName","clientEmail",
-  "serviceLocation","machineInfo","siteContact","travelInfo","workSummary","treatmentDescription","reportNotes"];
+  "serviceLocation","machineInfo","machineModel","machineSerial","siteContact","travelInfo","workSummary","treatmentDescription","reportNotes"];
 
 function isCanvasBlank(c) {
   if (!c || !c.width || !c.height) return true;
@@ -1917,7 +1934,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     const meta = {
       docNumber: val('docNumber'), date: val('issueDate'), client: val('clientName'), email: val('clientEmail'),
       hours: parseFloat($('totalHours').textContent) || 0, parts: parseFloat($('totalParts').textContent) || 0,
-      machine: val('machineInfo'), problem: val('workSummary'), treatment: val('treatmentDescription'),
+      machine: machineFull(), problem: val('workSummary'), treatment: val('treatmentDescription'),
       detail: collectDetail(),
       signed: isCanvasBlank(document.getElementById('sigClient')) ? '0' : '1'
     };
