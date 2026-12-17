@@ -203,6 +203,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
+  .grid-2.grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .field {
     display: flex;
     flex-direction: column;
@@ -334,7 +335,7 @@
     .header-he, .header-en {
       text-align: center;
     }
-    .grid-2, .sig-grid {
+    .grid-2, .grid-2.grid-4, .sig-grid {
       grid-template-columns: 1fr;
     }
   }
@@ -421,27 +422,27 @@
 
   <div class="section">
     <div class="section-title">פרטי לקוח / ספק ומכונה / בקר</div>
-    <div class="grid-2">
+    <div class="grid-2 grid-4">
       <div class="field">
         <label>שם הלקוח / ספק</label>
         <input type="text" id="clientName" list="clientsList" placeholder="הקלד את שם הלקוח או הספק" />
         <datalist id="clientsList"></datalist>
       </div>
       <div class="field">
-        <label>מייל לקוח / ספק</label>
-        <div style="display:flex;align-items:center;gap:8px;direction:rtl;"><input type="email" id="clientEmail" placeholder="name@company.com" style="flex:1;min-width:0;" /><button type="button" id="pickContactEmailBtn" style="width:auto;padding:4px 10px;font-size:12px;white-space:nowrap;">בחר מאנשי קשר</button></div>
-              </div>
-      <div class="field">
         <label>מקום השירות / כתובת</label>
         <input type="text" id="serviceLocation" placeholder="מפעל / יישוב / כתובת" />
       </div>
       <div class="field">
-        <label>סוג מכונה / בקר / מספר מכונה</label>
-        <input type="text" id="machineInfo" placeholder="לדוגמה: CNC / Fanuc / מכונה #2" />
-      </div>
-      <div class="field">
         <label>איש קשר באתר</label>
         <input type="text" id="siteContact" placeholder="שם וטלפון של איש הקשר" />
+      </div>
+      <div class="field">
+        <label>מייל לקוח / ספק</label>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;direction:rtl;"><input type="email" id="clientEmail" placeholder="name@company.com" style="flex:1 1 100%;min-width:0;" /><button type="button" id="pickContactEmailBtn" style="width:auto;padding:4px 10px;font-size:12px;white-space:nowrap;">בחר מאנשי קשר</button></div>
+              </div>
+      <div class="field" style="grid-column:1 / -1">
+        <label>סוג מכונה / בקר / מספר מכונה</label>
+        <input type="text" id="machineInfo" placeholder="לדוגמה: CNC / Fanuc / מכונה #2" />
       </div>
       <div class="field" style="display:none">
         <label>נסיעות (זמן / ק"מ)</label>
