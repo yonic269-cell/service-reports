@@ -2536,6 +2536,13 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     $('bulkShare').style.display = canShareFiles(new File([blob], file.name, { type: 'application/pdf' })) ? '' : 'none';
     bulkHint('');
     $('bulkModal').classList.add('open');
+    /* הריכוז לחשבונית נשלח אוטומטית אל המייל שלי (המייל שממנו שולחים דוחות) */
+    let me = ''; try { me = (localStorage.getItem('senderReportEmail') || '').trim(); } catch (e) {}
+    if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(me)) {
+      bulk.email = me;
+      if (cloudOn()) { bulkHint('שולח את הריכוז למייל שלך…'); const okSend = await autoMail(me, bulkSubj(), bulkBody(), [file]); bulkHint(okSend ? 'הריכוז נשלח אליך למייל ' + me : 'השליחה למייל לא הצליחה. אפשר להוריד או לשתף מהכפתורים שלמטה.'); }
+      else bulkHint('הענן לא פעיל, לכן הריכוז לא נשלח למייל. אפשר להוריד או לשתף מהכפתורים שלמטה.');
+    } else bulkHint('לא הוגדר המייל שלך (הגדרות ← "מייל לשליחת דוחות"), לכן הריכוז לא נשלח למייל.');
   }
   function bulkPreview() {
     return withBulkFiles(async fs => {
