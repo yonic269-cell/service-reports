@@ -440,7 +440,7 @@
       </div>
       <div class="field">
         <label>מייל לקוח / ספק</label>
-        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;direction:rtl;"><input type="email" id="clientEmail" placeholder="name@company.com" style="flex:1 1 100%;min-width:0;" /><button type="button" id="pickContactEmailBtn" style="width:auto;padding:4px 10px;font-size:12px;white-space:nowrap;">בחר מאנשי קשר</button></div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;direction:rtl;"><input type="email" id="clientEmail" placeholder="כמה מיילים: a@x.com ; b@y.com" style="flex:1 1 100%;min-width:0;" /><button type="button" id="pickContactEmailBtn" style="width:auto;padding:4px 10px;font-size:12px;white-space:nowrap;">בחר מאנשי קשר</button></div>
               </div>
       <div class="field span2">
         <label>סוג מכונה</label>
@@ -1596,6 +1596,12 @@ setWaitingForCategory('לחץ "דבר" ואמור איזו קטגוריה למל
 
 <script>
 /* עזרי מספור + טיוטה אוטומטית */
+/* כמה כתובות מייל בשדה אחד: מפרידים ב-; (או פסיק / רווח). מחזיר {list, bad} */
+function mailList(v) {
+  var parts = String(v || "").split(/[;,\s]+/).map(function (x) { return x.trim(); }).filter(Boolean), list = [], bad = [];
+  parts.forEach(function (x) { if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)) { if (list.indexOf(x) < 0) list.push(x); } else bad.push(x); });
+  return { list: list, bad: bad };
+}
 function machineFull() {
   return ["machineInfo", "machineModel", "machineSerial"].map(function (i) { var e = document.getElementById(i); return e ? String(e.value).trim() : ""; }).filter(Boolean).join(" / ");
 }
@@ -2027,14 +2033,14 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     triggerDownload(pkg.blob, pkg.name);
     hint('הקובץ ירד למכשיר. צרף אותו להודעת המייל שנפתחה.');
     const m = pkg.meta;
-    setTimeout(() => { window.location.href = 'mailto:' + encodeURIComponent(m.email || '') + '?subject=' + encodeURIComponent(subj(m)) + '&body=' + encodeURIComponent(body(m)); }, 500);
+    setTimeout(() => { window.location.href = 'mailto:' + mailList(m.email).list.map(encodeURIComponent).join(',') + '?subject=' + encodeURIComponent(subj(m)) + '&body=' + encodeURIComponent(body(m)); }, 500);
   }
   function gmailPdf() {
     if (!pkg) return;
     triggerDownload(pkg.blob, pkg.name);
     hint('הקובץ ירד למכשיר. צרף אותו להודעה שנפתחה ב-Gmail.');
     const m = pkg.meta;
-    const u = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(m.email || '') + '&su=' + encodeURIComponent(subj(m)) + '&body=' + encodeURIComponent(body(m));
+    const u = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(mailList(m.email).list.join(',')) + '&su=' + encodeURIComponent(subj(m)) + '&body=' + encodeURIComponent(body(m));
     setTimeout(() => window.open(u, '_blank'), 500);
   }
   function whatsappPdf() {
@@ -2372,14 +2378,14 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     return withBulkFiles(async fs => {
       await downloadMany(fs);
       bulkHint('הקבצים ירדו למכשיר. צרף אותם להודעת המייל שנפתחה.');
-      setTimeout(() => { window.location.href = 'mailto:' + encodeURIComponent(bulk.email || '') + '?subject=' + encodeURIComponent(bulkSubj()) + '&body=' + encodeURIComponent(bulkBody()); }, 500);
+      setTimeout(() => { window.location.href = 'mailto:' + mailList(bulk.email).list.map(encodeURIComponent).join(',') + '?subject=' + encodeURIComponent(bulkSubj()) + '&body=' + encodeURIComponent(bulkBody()); }, 500);
     });
   }
   function bulkGmail() {
     return withBulkFiles(async fs => {
       await downloadMany(fs);
       bulkHint('הקבצים ירדו למכשיר. צרף אותם להודעה שנפתחה ב-Gmail.');
-      const u = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(bulk.email || '') + '&su=' + encodeURIComponent(bulkSubj()) + '&body=' + encodeURIComponent(bulkBody());
+      const u = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(mailList(bulk.email).list.join(',')) + '&su=' + encodeURIComponent(bulkSubj()) + '&body=' + encodeURIComponent(bulkBody());
       setTimeout(() => window.open(u, '_blank'), 500);
     });
   }
@@ -3558,6 +3564,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
   async function autoMail(to, subject, body, files) {
     if (!cloudOn()) { alert('השליחה האוטומטית דורשת חיבור פעיל לענן.'); return false; }
     if (!to) { alert('לא הוזנה כתובת מייל.'); return false; }
+    { const ml = mailList(to); if (!ml.list.length || ml.bad.length) { alert('כתובת מייל לא תקינה: ' + (ml.bad[0] || to) + '\nכמה כתובות מפרידים ב- ;'); return false; } to = ml.list.join(','); }
     const from = senderEmail(); if (!from) return false;
     const total = files.reduce((a, f) => a + f.blob.size, 0);
     if (total > 17 * 1048576) { alert('הקבצים גדולים מדי למייל אחד (' + (total / 1048576).toFixed(0) + 'MB). שלח בחלקים או דרך שיתוף.'); return false; }
@@ -3573,7 +3580,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     if (!pkg) return;
     const m = pkg.meta, to = String(m.email || '').trim();
     if (!cloudOn()) { alert('שליחה אוטומטית דורשת חיבור פעיל לענן (הגדרות ← ענן). אפשר לשלוח ידנית בכפתורים האחרים.'); return; }
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) { alert('אין כתובת מייל תקינה ללקוח. מלא את מייל הלקוח בדוח ושלח שוב, או שלח ידנית בכפתורים האחרים.'); return; }
+    { const ml = mailList(to); if (!ml.list.length || ml.bad.length) { alert((ml.bad.length ? 'כתובת מייל לא תקינה: ' + ml.bad[0] + '\nכמה כתובות מפרידים ב- ;' : 'אין כתובת מייל תקינה ללקוח.') + '\nתקן את מייל הלקוח בדוח ושלח שוב, או שלח ידנית בכפתורים האחרים.'); return; } }
     const ok = await autoMail(to, subj(m), body(m), [{ name: pkg.name, blob: pkg.blob }]);
     if (ok) await confirmSent();
   }
