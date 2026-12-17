@@ -478,7 +478,6 @@
           <th>כניסה</th>
           <th>יציאה</th>
           <th class="num">שעות</th>
-          <th>הערות</th>
           <th class="no-print" style="width:60px;">מחק</th>
         </tr>
       </thead>
@@ -528,6 +527,10 @@
       <textarea id="treatmentDescription" rows="5" placeholder="תאר את הבדיקות, הפעולות שבוצעו והפתרון..."></textarea>
       <div class="tpl-row no-print" data-field="treatmentDescription"></div>
     </div>
+  </div>
+  <div class="field" style="margin-top:12px;direction:rtl;">
+    <label style="font-weight:800;font-size:15px;">הערות</label>
+    <textarea id="reportNotes" rows="3" placeholder="הערות..."></textarea>
   </div>
 </div>
 
@@ -811,7 +814,6 @@ function addHourRow(row = {}) {
     <td><input type="time" value="${row.start || ""}" onchange="calcRowHours(this)" /></td>
     <td><input type="time" value="${row.end || ""}" onchange="calcRowHours(this)" /></td>
     <td class="num"><input type="number" step="0.5" min="0" value="${row.hours ?? ""}" oninput="calcTotals()" /></td>
-    <td><input type="text" value="${row.desc || ""}" placeholder="הערות" /></td>
     <td class="no-print"><button type="button" class="secondary" onclick="this.closest('tr').remove();calcTotals();">X</button></td>
   `;
   tbody.appendChild(tr);
@@ -910,6 +912,7 @@ function newReport() {
   document.getElementById("travelInfo").value = "";
   document.getElementById("workSummary").value = "";
   document.getElementById("treatmentDescription").value = "";
+  document.getElementById("reportNotes").value = "";
   document.querySelectorAll("#workTypes input").forEach(cb => cb.checked = false);
   if (window.setTripCount) window.setTripCount(1);
   document.querySelector("#hoursTable tbody").innerHTML = "";
@@ -1111,7 +1114,8 @@ window.addEventListener('DOMContentLoaded', () => {
     { label: 'מספר הזמנה', ids: ['orderNumber'], keywords: ['מספר הזמנה', 'הזמנה'] },
     { label: 'נסיעות', ids: ['travelInfo'], keywords: ['נסיעות', 'נסיעה'] },
     { label: 'תיאור הבעיה', ids: ['workSummary'], keywords: ['תיאור הבעיה', 'בעיה', 'תקלה'] },
-    { label: 'תיאור הטיפול', ids: ['treatmentDescription'], keywords: ['תיאור הטיפול', 'טיפול', 'פתרון'] }
+    { label: 'תיאור הטיפול', ids: ['treatmentDescription'], keywords: ['תיאור הטיפול', 'טיפול', 'פתרון'] },
+    { label: 'הערות', ids: ['reportNotes'], keywords: ['הערות', 'הערה'] }
   ];
 
   function findFieldElement(ids) {
@@ -1585,7 +1589,7 @@ function fmtDocNum(n) { return String(n).padStart(5, "0"); }
 
 const DRAFT_KEY = "yoni_service_draft_v1";
 const DRAFT_FIELDS = ["docNumber","orderNumber","issueDate","clientName","clientEmail",
-  "serviceLocation","machineInfo","siteContact","travelInfo","workSummary","treatmentDescription"];
+  "serviceLocation","machineInfo","siteContact","travelInfo","workSummary","treatmentDescription","reportNotes"];
 
 function isCanvasBlank(c) {
   if (!c || !c.width || !c.height) return true;
@@ -1866,7 +1870,8 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
       parts: rows('#partsTable').filter(r => r[0] || r[1] || parseFloat(r[3]) > 0).map(r => ({ sku: r[0], name: r[1], qty: parseFloat(r[2]) || 0, price: parseFloat(r[3]) || 0 })),
       trips: tb && tb.checked ? tripCount() : 0,
       types: Array.prototype.filter.call(document.querySelectorAll('#workTypes input'), c => c.checked).map(c => c.value),
-      travelNote: val('travelInfo')
+      travelNote: val('travelInfo'),
+      notes: val('reportNotes')
     };
   }
 
@@ -2096,7 +2101,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     return {
       problem: r.problem || '', treatment: r.treatment || '',
       parts: (d.parts || []).map(p => [p.sku, p.name].filter(Boolean).join(' ')).filter(Boolean).join(', ') || r._partsText || '',
-      work: (d.hours || []).map(h => h.desc).filter(Boolean).join(', ') + ' ' + (d.types || []).join(' ') + ' ' + (d.travelNote || '') + ' ' + (r._work || '')
+      work: (d.hours || []).map(h => h.desc).filter(Boolean).join(', ') + ' ' + (d.types || []).join(' ') + ' ' + (d.travelNote || '') + ' ' + (d.notes || '') + ' ' + (r._work || '')
     };
   };
   const localReportSource = {
@@ -3257,7 +3262,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
 
   /* ---- שמירת דוחות בדרייב ---- */
   function partsText(d) { return ((d && d.parts) || []).map(p => [p.sku, p.name].filter(Boolean).join(' ')).filter(Boolean).join(', '); }
-  function workText(d) { return (((d && d.hours) || []).map(h => h.desc).filter(Boolean).join(', ') + ' ' + ((d && d.types) || []).join(' ') + ' ' + ((d && d.travelNote) || '')).trim(); }
+  function workText(d) { return (((d && d.hours) || []).map(h => h.desc).filter(Boolean).join(', ') + ' ' + ((d && d.types) || []).join(' ') + ' ' + ((d && d.travelNote) || '') + ' ' + ((d && d.notes) || '')).trim(); }
   async function cloudUploadReport(id) {
     if (!cloudOn()) return false;
     const meta = await dbGet('meta', id), f = await dbGet('files', id);
