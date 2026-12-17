@@ -1833,6 +1833,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
         const isArea = of.tagName === 'TEXTAREA';
         rep = doc.createElement(isArea ? 'div' : 'span');
         rep.className = 'pdf-val' + (isArea ? ' area' : '');
+        if (isArea && of.id) rep.setAttribute('data-fit', of.id);
         let v = of.value;
         if (of.type === 'date') v = fmtDate(v);
         if (of.tagName === 'SELECT') v = of.options[of.selectedIndex] ? of.options[of.selectedIndex].text : '';
@@ -1871,6 +1872,12 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
       'td .pdf-val{display:block;min-width:0}' +
       '.pdf-box{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border:1.5px solid #0f172a;border-radius:3px;flex:none}';
     doc.head.appendChild(st);
+    /* תיבות הבעיה / הטיפול / הערות: גובה קבוע. טקסט ארוך מקטין את הגופן (עד 9px) כדי שייכנס בלי לפתוח דף נוסף, ולעולם לא נחתך */
+    Array.prototype.forEach.call(root.querySelectorAll('.pdf-val.area[data-fit]'), el => {
+      const maxH = 170;
+      let fs = parseFloat(doc.defaultView.getComputedStyle(el).fontSize) || 14;
+      while (el.offsetHeight > maxH && fs > 9) { fs -= 0.5; el.style.fontSize = fs + 'px'; }
+    });
     const base = root.getBoundingClientRect().top;
     return Array.prototype.slice.call(root.querySelectorAll('header, .center-hero, .section, tbody tr, .photo-cell'))
       .map(n => n.getBoundingClientRect().top - base).filter(v => v > 4);
