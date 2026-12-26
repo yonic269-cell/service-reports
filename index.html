@@ -1499,6 +1499,21 @@ setWaitingForCategory('לחץ "דבר" ואמור איזו קטגוריה למל
     bubble.style.bottom = 'auto';
   }
 
+  // החזרת הבועה לתוך המסך (אם נשמר מיקום מתצוגה אחרת, למשל "אתר מותאם למחשב")
+  function clampBubble() {
+    if (!bubble.style.left || bubble.style.left === 'auto') return;
+    const r = bubble.getBoundingClientRect();
+    const maxL = Math.max(4, window.innerWidth - r.width - 4);
+    const maxT = Math.max(4, window.innerHeight - r.height - 4);
+    const l = Math.min(Math.max(4, parseFloat(bubble.style.left) || 0), maxL);
+    const t = Math.min(Math.max(4, parseFloat(bubble.style.top) || 0), maxT);
+    bubble.style.left = l + 'px';
+    bubble.style.top = t + 'px';
+  }
+  clampBubble();
+  setTimeout(clampBubble, 400);
+  window.addEventListener('resize', clampBubble);
+
   const handles = [
     { bottom: '2px', left: '2px', cursor: 'nesw-resize', dirX: -1, dirY: 1 },
     { bottom: '2px', right: '2px', cursor: 'nwse-resize', dirX: 1, dirY: 1 }
