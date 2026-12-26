@@ -310,6 +310,21 @@
     .header-he, .header-en {
       text-align: center;
     }
+    .notebook-header {
+      grid-template-columns: 1fr !important;
+      gap: 8px !important;
+      padding: 12px 14px !important;
+      justify-items: center;
+    }
+    .notebook-header .center-logo-slot { order: -1; min-width: 0 !important; }
+    .notebook-header #brandLogoImg { max-width: 90px !important; max-height: 70px !important; }
+    .notebook-header .header-he, .notebook-header .header-en { width: 100%; }
+    .notebook-header .header-en { border-top: 1px solid rgba(15, 23, 42, 0.15); padding-top: 8px; }
+    .header-he .name-he { font-size: 21px; }
+    .header-he .sub-he { font-size: 14px; }
+    .header-he .meta-he { font-size: 13px; }
+    .header-en .name-en { font-size: 17px; }
+    .header-en .sub-en, .header-en .meta-en { font-size: 12px; }
     .grid-2, .grid-2.grid-4, .sig-grid {
       grid-template-columns: 1fr;
     }
