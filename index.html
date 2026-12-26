@@ -1142,41 +1142,34 @@ window.addEventListener('DOMContentLoaded', () => {
   bubble.id = 'miniVoiceBubble';
   bubble.style.cssText = [
     'position:fixed',
-        'left:10px',
-        'bottom:12px',
-        'z-index:9999',
-        'width:168px',
-        'height:95px',
-        'min-width:45px',
-        'min-height:35px',
-        'max-width:700px',
-        'max-height:600px',
-        'background:rgba(17,24,39,0.92)',
-        'color:#f9fafb',
-        'border:1px solid #38bdf8',
-        'border-radius:12px',
-        'padding:6px 8px',
-        'box-shadow:0 6px 16px rgba(0,0,0,0.35)',
-        'font-family:inherit',
-        'direction:rtl',
-        'touch-action:none',
-        'user-select:none',
-        'resize:both',
-        'overflow:hidden'
+    'left:10px',
+    'top:calc(env(safe-area-inset-top, 0px) + 8px)',
+    'z-index:9999',
+    'max-width:min(330px, 94vw)',
+    'background:#0f172a',
+    'color:#f8fafc',
+    'border-radius:28px',
+    'padding:6px 8px',
+    'box-shadow:0 8px 20px rgba(2,6,23,0.38)',
+    'font-family:inherit',
+    'direction:rtl',
+    'touch-action:none',
+    'user-select:none',
+    'display:flex',
+    'align-items:center',
+    'gap:8px'
   ].join(';');
 
+  const ICON_NEXT = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>';
+  const ICON_MIC = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
   bubble.innerHTML = `
-          <div id="bubbleDragHandle" style="display:flex;justify-content:space-between;align-items:center;cursor:grab;gap:4px;margin-bottom:4px;min-width:0;">
-            <span id="bubbleStepTitle" style="font-size:11px;font-weight:700;color:#f9fafb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;">שם לקוח</span>
-            <button type="button" id="bubbleMinimizeBtn" style="background:none;border:none;color:#9ca3af;font-size:12px;cursor:pointer;padding:0 3px;line-height:1;flex-shrink:0;">—</button>
+          <button type="button" id="bubbleSkipBtn" aria-label="הבא" title="הבא" style="width:32px;height:32px;border-radius:50%;border:none;background:#334155;color:#f8fafc;display:flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;padding:0;">${ICON_NEXT}</button>
+          <div id="bubbleDragHandle" title="גרור להזזה" style="flex:1;min-width:0;cursor:grab;line-height:1.25;">
+            <span id="bubbleStepTitle" style="display:block;font-size:13px;font-weight:800;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">שם לקוח</span>
+            <div id="bubbleBody"><div id="bubblePrompt" style="font-size:11.5px;color:#cbd5e1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">מה למלא בשם לקוח?</div></div>
           </div>
-          <div id="bubbleBody" style="min-width:0;min-height:0;">
-            <div id="bubblePrompt" style="font-size:10.5px;line-height:1.2;margin-bottom:4px;color:#e5e7eb;overflow:hidden;">מה למלא בשם לקוח?</div>
-            <div style="display:flex;gap:4px;min-width:0;">
-              <button type="button" id="bubbleTalkBtn" style="flex:1;min-width:0;padding:4px;border:none;border-radius:6px;background:#0891b2;color:#fff;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;overflow:hidden;">דבר</button>
-              <button type="button" id="bubbleSkipBtn" style="padding:4px 6px;border:1px solid #374151;border-radius:6px;background:#1f2937;color:#e5e7eb;font-size:10px;cursor:pointer;white-space:nowrap;overflow:hidden;flex-shrink:0;">הבא</button>
-            </div>
-          </div>
+          <button type="button" id="bubbleMinimizeBtn" style="display:none;">—</button>
+          <button type="button" id="bubbleTalkBtn" aria-label="דבר" title="דבר" style="width:42px;height:42px;border-radius:50%;border:none;background:#ef4444;color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;padding:0;box-shadow:0 0 0 4px rgba(239,68,68,0.25);">${ICON_MIC}</button>
         `;
 
   document.body.appendChild(bubble);
@@ -1236,10 +1229,13 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-bubble.style.resize = 'both';
-        bubble.style.overflow = 'hidden';
-        bubble.style.minWidth = '45px';
-        bubble.style.minHeight = '35px';
+function setTalkUI(on) {
+  talkBtn.style.background = on ? '#16a34a' : '#ef4444';
+  talkBtn.style.boxShadow = on ? '0 0 0 5px rgba(34,197,94,0.35)' : '0 0 0 4px rgba(239,68,68,0.25)';
+  talkBtn.setAttribute('aria-label', on ? 'עצור' : 'דבר');
+  talkBtn.title = on ? 'עצור' : 'דבר';
+  talkBtn.dataset.listening = on ? '1' : '0';
+}
 
 let mode = 'choose_category'; // 'choose_category' | 'fill_field'
 let currentStep = null;
@@ -1399,7 +1395,7 @@ function releaseWakeLock() {
 function stopListening(msg) {
   wantListening = false;
   isRecording = false;
-  talkBtn.textContent = 'דבר';
+  setTalkUI(false);
   releaseWakeLock();
   try { if (recognition) recognition.stop(); } catch (e) {}
   if (msg) promptEl.textContent = msg;
@@ -1429,7 +1425,7 @@ if (SpeechRec) {
       setTimeout(() => { if (wantListening) { try { recognition.start(); } catch (e) {} } }, 300);
     } else {
       isRecording = false;
-      talkBtn.textContent = 'דבר';
+      setTalkUI(false);
     }
   };
 
@@ -1451,21 +1447,54 @@ if (SpeechRec) {
   });
 }
 
+let greeted = false;
+let greeting = false;
+function speakThen(text, cb) {
+  let done = false;
+  const fin = () => { if (done) return; done = true; cb(); };
+  try {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'he-IL';
+      u.onend = fin;
+      u.onerror = fin;
+      window.speechSynthesis.speak(u);
+      setTimeout(fin, 4000);
+      return;
+    }
+  } catch (e) {}
+  fin();
+}
+function startListeningNow() {
+  wantListening = true;
+  isRecording = true;
+  errorStreak = 0;
+  setTalkUI(true);
+  if (mode === 'choose_category') promptEl.textContent = 'מקשיב. אמור שם קטגוריה.';
+  try { recognition.start(); } catch (e) {}
+  acquireWakeLock();
+}
+
 talkBtn.addEventListener('click', () => {
   if (!recognition) {
     promptEl.textContent = 'הדפדפן לא תומך בהכתבה. השתמש ב-Chrome.';
     return;
   }
+  if (greeting) return;
   if (!wantListening) {
-    wantListening = true;
-    isRecording = true;
-    errorStreak = 0;
-    talkBtn.textContent = '...';
-    if (mode === 'choose_category') promptEl.textContent = 'מקשיב. אמור שם קטגוריה.';
-    try { recognition.start(); } catch (e) {}
-    acquireWakeLock();
+    if (!greeted) {
+      /* בלחיצה הראשונה אחרי פתיחת האפליקציה: מברכים, ואז מתחילים להקשיב */
+      greeted = true;
+      greeting = true;
+      const hello = 'היי יוני. אמור איזו קטגוריה למלא.';
+      promptEl.textContent = hello;
+      speakThen(hello, () => { greeting = false; if (!wantListening) startListeningNow(); });
+      return;
+    }
+    startListeningNow();
   } else {
-    stopListening('ההאזנה נעצרה. לחץ "דבר" להמשך.');
+    stopListening('ההאזנה נעצרה. לחץ על המיקרופון להמשך.');
   }
 });
 
@@ -1473,124 +1502,24 @@ skipBtn.addEventListener('click', finishCategory);
 
 setWaitingForCategory('לחץ "דבר" ואמור איזו קטגוריה למלא.', false);
     })();
-    (function initMinorTwoCornerResize() {
+    (function initBubblePlacement() {
   const bubble = document.getElementById('miniVoiceBubble');
   if (!bubble) return;
 
-  const SIZE_KEY = 'miniVoiceBubbleSize';
-  const POS_KEY = 'miniVoiceBubblePos';
+  /* הבועה נפתחת תמיד בפינה השמאלית למעלה; אפשר להזיז אותה, אבל המקום לא נשמר */
+  try { localStorage.removeItem('miniVoiceBubblePos'); localStorage.removeItem('miniVoiceBubbleSize'); } catch (e) {}
 
-  bubble.style.minWidth = '0px';
-  bubble.style.minHeight = '0px';
-
-  const savedSize = JSON.parse(localStorage.getItem(SIZE_KEY) || 'null');
-  if (savedSize) {
-    if (savedSize.width) bubble.style.width = savedSize.width + 'px';
-    if (savedSize.height) bubble.style.height = savedSize.height + 'px';
-    bubble.style.maxWidth = '96vw';
-    bubble.style.overflow = 'hidden';
-  }
-
-  const savedPos = JSON.parse(localStorage.getItem(POS_KEY) || 'null');
-  if (savedPos && typeof savedPos.left === 'number' && typeof savedPos.top === 'number') {
-    bubble.style.left = savedPos.left + 'px';
-    bubble.style.top = savedPos.top + 'px';
-    bubble.style.right = 'auto';
-    bubble.style.bottom = 'auto';
-  }
-
-  // החזרת הבועה לתוך המסך (אם נשמר מיקום מתצוגה אחרת, למשל "אתר מותאם למחשב")
   function clampBubble() {
-    if (!bubble.style.left || bubble.style.left === 'auto') return;
+    const l0 = bubble.style.left, t0 = bubble.style.top;
+    if (!l0 || !t0 || t0.indexOf('calc') >= 0) return;
     const r = bubble.getBoundingClientRect();
     const maxL = Math.max(4, window.innerWidth - r.width - 4);
     const maxT = Math.max(4, window.innerHeight - r.height - 4);
-    const l = Math.min(Math.max(4, parseFloat(bubble.style.left) || 0), maxL);
-    const t = Math.min(Math.max(4, parseFloat(bubble.style.top) || 0), maxT);
-    bubble.style.left = l + 'px';
-    bubble.style.top = t + 'px';
+    bubble.style.left = Math.min(Math.max(4, parseFloat(l0) || 0), maxL) + 'px';
+    bubble.style.top = Math.min(Math.max(4, parseFloat(t0) || 0), maxT) + 'px';
   }
-  clampBubble();
-  setTimeout(clampBubble, 400);
   window.addEventListener('resize', clampBubble);
-
-  const handles = [
-    { bottom: '2px', left: '2px', cursor: 'nesw-resize', dirX: -1, dirY: 1 },
-    { bottom: '2px', right: '2px', cursor: 'nwse-resize', dirX: 1, dirY: 1 }
-  ];
-
-  let resizing = false;
-  let dirX = 1;
-  let dirY = 1;
-  let startX = 0;
-  let startY = 0;
-  let startWidth = 0;
-  let startHeight = 0;
-
-  handles.forEach((h) => {
-    const el = document.createElement('div');
-    el.title = 'גרור לרוחב ולגובה';
-    el.textContent = '⌟';
-    el.style.cssText = [
-      'position:absolute',
-      `bottom:${h.bottom}`,
-      h.left ? `left:${h.left}` : `right:${h.right}`,
-      'width:14px',
-      'height:14px',
-      'display:flex',
-      'align-items:center',
-      'justify-content:center',
-      'font-size:10px',
-      'line-height:1',
-      'color:rgba(125,211,252,0.55)',
-      'background:transparent',
-      `cursor:${h.cursor}`,
-      'touch-action:none',
-      'user-select:none',
-      'z-index:10000'
-    ].join(';');
-
-    el.addEventListener('pointerdown', (e) => {
-      e.stopPropagation();
-      resizing = true;
-      dirX = h.dirX;
-      dirY = h.dirY;
-      startX = e.clientX;
-      startY = e.clientY;
-      const rect = bubble.getBoundingClientRect();
-      startWidth = rect.width;
-      startHeight = rect.height;
-      el.setPointerCapture(e.pointerId);
-    });
-
-    el.addEventListener('pointermove', (e) => {
-      if (!resizing) return;
-      const nextWidth = Math.max(92, Math.min(window.innerWidth - 12, startWidth + (e.clientX - startX) * dirX));
-      const nextHeight = Math.max(42, Math.min(window.innerHeight - 12, startHeight + (e.clientY - startY) * dirY));
-      bubble.style.width = Math.round(nextWidth) + 'px';
-      bubble.style.height = Math.round(nextHeight) + 'px';
-    });
-
-    el.addEventListener('pointerup', () => {
-      if (!resizing) return;
-      resizing = false;
-      const rect = bubble.getBoundingClientRect();
-      localStorage.setItem(SIZE_KEY, JSON.stringify({
-        width: Math.round(rect.width),
-        height: Math.round(rect.height)
-      }));
-    });
-
-    bubble.appendChild(el);
-  });
-
-  window.addEventListener('pointerup', () => {
-    const rect = bubble.getBoundingClientRect();
-    localStorage.setItem(POS_KEY, JSON.stringify({
-      left: Math.round(rect.left),
-      top: Math.round(rect.top)
-    }));
-  });
+  window.addEventListener('pointerup', () => setTimeout(clampBubble, 0));
 })();
  (function initModalEmails() {
   const bEl = document.getElementById('backupDriveEmailInput');
