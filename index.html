@@ -707,6 +707,12 @@
       </div>
       <div id="ccStatus" style="font-size:13px;margin-bottom:12px"></div>
       <div style="border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin-bottom:10px">
+        <strong>שליחות מתוזמנות של דוחות</strong>
+        <div style="font-size:12.5px;color:#64748b;margin:4px 0 8px">דוחות שבחרת לשלוח בשעה מסוימת. אפשר לבטל שליחה שעוד לא יצאה.</div>
+        <button type="button" class="secondary" style="width:auto" onclick="ccSchedList()">הצג שליחות מתוזמנות</button>
+        <div id="ccSchedList" style="font-size:13px;margin-top:6px"></div>
+      </div>
+      <div style="border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin-bottom:10px">
         <strong>שליחה חודשית ללקוחות</strong>
         <div style="font-size:12.5px;color:#64748b;margin:4px 0 8px">ב-1 בכל חודש נשלח מייל אחד לכל לקוח שהשליחה החודשית מופעלת אצלו (בכרטיס הלקוח), עם כל הדוחות של החודש שעבר. דוח בלי חתימת לקוח לא נשלח, ותקבל מייל שמפרט אותו. הדוח יישלח בסיבוב הבא אחרי שייחתם.</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -1722,7 +1728,15 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
       <button type="button" class="secondary" onclick="previewPdf()">תצוגה מקדימה</button>
       <button type="button" class="secondary" onclick="downloadPdf()">הורד PDF</button>
       <button type="button" class="secondary" onclick="whatsappPdf()">וואטסאפ</button>
-      <button type="button" class="success" onclick="sendReportAuto()">שלח דוח</button>
+      <button type="button" class="success" onclick="sendReportAuto()">שלח עכשיו</button>
+      <div style="border:1px solid #cbd5e1;border-radius:8px;padding:8px;display:grid;gap:6px">
+        <label for="schedTime" style="font-size:13.5px;font-weight:600">או שלח בשעה:</label>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input type="time" id="schedTime" style="width:auto;flex:0 0 auto;font-size:16px">
+          <button type="button" class="warn" style="flex:1" onclick="scheduleReport()">שלח בשעה שנבחרה</button>
+        </div>
+        <div style="font-size:12px;color:#64748b">הדוח יישמר בארכיון והטופס יתנקה. השליחה תצא מהדרייב בשעה שבחרת, גם אם הטלפון כבוי. עד 5 דקות אחרי השעה.</div>
+      </div>
       <button type="button" class="secondary" onclick="confirmSent()">שלחתי בדרך אחרת (וואטסאפ וכו') — שמור בארכיון</button>
     </div>
     <p class="send-hint" id="sendHint"></p>
@@ -1971,7 +1985,8 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     $('sendInfo').innerHTML = 'דו"ח מס\' <strong>' + esc(pkg.meta.docNumber) + '</strong>' + (pkg.meta.client ? ' · ' + esc(pkg.meta.client) : '') +
       '<br><span style="color:#64748b">' + esc(pkg.name) + ' · ' + pkg.pages + ' עמודים · ' + kb + ' KB</span>';
     $('btnShare').style.display = canShareFiles(asFile(pkg)) ? '' : 'none';
-    hint('בדוק בתצוגה מקדימה ולחץ "שלח דוח": הדוח יישלח אוטומטית למייל הלקוח, יישמר בארכיון והטופס יתנקה. לשליחה בוואטסאפ או בשיתוף השתמש בכפתורים האחרים ואז לחץ "שלחתי בדרך אחרת".');
+    try { const d = new Date(Date.now() + 30 * 60000), p = n => String(n).padStart(2, '0'); $('schedTime').value = p(d.getHours()) + ':' + (d.getMinutes() < 30 ? '30' : '00'); if (d.getMinutes() >= 30) { d.setHours(d.getHours() + 1); $('schedTime').value = p(d.getHours()) + ':00'; } } catch (e) {}
+    hint('בדוק בתצוגה מקדימה ולחץ "שלח עכשיו" או בחר שעה לשליחה: הדוח יישלח למייל הלקוח, יישמר בארכיון והטופס יתנקה. לשליחה בוואטסאפ או בשיתוף השתמש בכפתורים האחרים ואז לחץ "שלחתי בדרך אחרת".');
     $('sendModal').classList.add('open');
   }
   function closeSend() { $('sendModal').classList.remove('open'); }
@@ -3553,6 +3568,59 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     const ok = await autoMail(to, subj(m), body(m), [{ name: pkg.name, blob: pkg.blob }]);
     if (ok) await confirmSent();
   }
+  /* ---- שליחה מתוזמנת: הדוח נשמר בדרייב ויוצא בשעה שנבחרה (טריגר בסקריפט) ---- */
+  const hhmm = ts => { const d = new Date(ts), p = n => String(n).padStart(2, '0'); return p(d.getHours()) + ':' + p(d.getMinutes()); };
+  const dayHe = ts => { const d = new Date(ts), n = new Date(); return d.toDateString() === n.toDateString() ? 'היום' : (new Date(n.getTime() + 86400000).toDateString() === d.toDateString() ? 'מחר' : d.toLocaleDateString('he-IL')); };
+  function schedErrText(e) {
+    const m = String(e && e.message || e);
+    if (/time_passed/.test(m)) return 'השעה שבחרת כבר עברה.';
+    if (/time_too_far/.test(m)) return 'אפשר לתזמן עד 14 יום קדימה.';
+    if (/unknown_action/.test(m)) return 'הסקריפט בדרייב עדיין לא עודכן לשליחה מתוזמנת. צריך לפרוס אותו מחדש.';
+    return mailErrText(e);
+  }
+  async function scheduleReport() {
+    if (!pkg || working) return;
+    const m = pkg.meta, to = String(m.email || '').trim();
+    if (!cloudOn()) { alert('שליחה מתוזמנת דורשת חיבור פעיל לענן (הגדרות ← ענן).'); return; }
+    { const ml = mailList(to); if (!ml.list.length || ml.bad.length) { alert(ml.bad.length ? 'כתובת מייל לא תקינה: ' + ml.bad[0] + '\nכמה כתובות מפרידים ב- ;' : 'אין כתובת מייל תקינה ללקוח. מלא אותה בדוח ונסה שוב.'); return; } }
+    const tv = String($('schedTime').value || '');
+    if (!/^\d\d:\d\d$/.test(tv)) { alert('בחר שעה לשליחה.'); return; }
+    const from = senderEmail(); if (!from) return;
+    const at = new Date(); at.setHours(Number(tv.slice(0, 2)), Number(tv.slice(3, 5)), 0, 0);
+    let sendAt = at.getTime();
+    if (sendAt < Date.now() + 60000) {
+      if (!confirm('השעה ' + tv + ' כבר עברה היום. לשלוח מחר ב-' + tv + '?')) return;
+      sendAt += 86400000;
+    }
+    const mail = mailList(to).list.join(',');
+    if (!confirm('הדוח יישלח ל-' + mail + '\n' + dayHe(sendAt) + ' בשעה ' + hhmm(sendAt) + '.\nהדוח יישמר בארכיון והטופס יתנקה. להמשיך?')) return;
+    working = true; showBusy('מתזמן שליחה…');
+    let r;
+    try {
+      const att = { name: pkg.name, mime: pkg.blob.type || 'application/pdf', b64: await blobToB64(pkg.blob) };
+      r = await cloudCall('scheduleMail', { to: mail, subject: subj(m), body: body(m), from: from, sendAt: sendAt, docNumber: m.docNumber || '', client: m.client || '', attachments: [att] }, 120000);
+    } catch (e) { showBusy(false); working = false; alert('התזמון נכשל, הדוח לא תוזמן: ' + schedErrText(e)); return; }
+    showBusy(false); working = false;
+    if (!r.trigger) alert('הדוח נשמר לשליחה, אבל לא הצלחתי להפעיל את השעון האוטומטי בסקריפט. צריך להריץ פעם אחת את setupTriggers בסקריפט, אחרת הדוח לא יישלח.');
+    await confirmSent();
+    toast('הדוח יישלח ל-' + mail + ' ' + dayHe(sendAt) + ' בשעה ' + hhmm(sendAt));
+  }
+  async function ccSchedList() {
+    const el = $('ccSchedList'); if (!el) return;
+    if (!cloudOn()) { el.textContent = 'אין חיבור פעיל לענן.'; return; }
+    el.textContent = 'טוען…';
+    try {
+      const r = await cloudCall('scheduledList', {}, 60000);
+      const L = { pending: 'ממתין לשליחה', sent: 'נשלח', failed: 'נכשל' };
+      const rows = (r.items || []).map(i => '<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid #e2e8f0;padding:6px 0"><div>דוח ' + esc(i.docNumber || '') + (i.client ? ' · ' + esc(i.client) : '') + '<br><span style="color:#64748b">' + esc(i.to) + ' · ' + dayHe(i.sendAt) + ' ' + hhmm(i.sendAt) + ' · <strong' + (i.status === 'failed' ? ' style="color:#b91c1c"' : '') + '>' + (L[i.status] || i.status) + '</strong>' + (i.error && i.status !== 'sent' ? ' (' + esc(i.error) + ')' : '') + '</span></div>' + (i.status === 'pending' ? '<button type="button" class="secondary" style="width:auto;padding:4px 10px" onclick="ccSchedCancel(\'' + i.id + '\')">בטל</button>' : '') + '</div>').join('');
+      el.innerHTML = (r.trigger ? '' : '<div style="color:#b91c1c;margin-bottom:4px">השעון האוטומטי בסקריפט לא פעיל. צריך להריץ setupTriggers.</div>') + (rows || 'אין שליחות מתוזמנות.');
+    } catch (e) { el.textContent = /unknown_action/.test(String(e.message)) ? 'הסקריפט בדרייב עדיין לא עודכן.' : 'שגיאה: ' + e.message; }
+  }
+  async function ccSchedCancel(id) {
+    if (!confirm('לבטל את השליחה המתוזמנת? הדוח עצמו נשאר בארכיון ובדרייב, ואפשר לשלוח אותו ידנית.')) return;
+    try { await cloudCall('scheduledCancel', { id: id }, 60000); toast('השליחה בוטלה'); } catch (e) { alert('הביטול נכשל: ' + e.message); }
+    ccSchedList();
+  }
   async function reportAutoMail() { if (!pkg) return; const m = pkg.meta; await autoMail(m.email, subj(m), body(m), [{ name: pkg.name, blob: pkg.blob }]); }
 
   /* ================= חתימת לקוח מרחוק ================= */
@@ -3927,6 +3995,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
   }
 
   Object.assign(window, {
+    scheduleReport: scheduleReport, ccSchedList: ccSchedList, ccSchedCancel: ccSchedCancel,
     ccSyncNow: ccSyncNow, archSelChanged: archSelChanged, archSelAll: archSelAll, archDeleteSelected: archDeleteSelected, ccTest: ccTest, ccMonthlyPlan: ccMonthlyPlan, ccMonthlyEnable: ccMonthlyEnable, ccMonthlyDisable: ccMonthlyDisable, ccMonthlySend: ccMonthlySend, ccSummary: ccSummary, ccUploadAll: ccUploadAll, ccBackupNow: ccBackupNow, ccRestoreCloud: ccRestoreCloud, ccPrune: ccPrune, rangeClientChanged: rangeClientChanged, signRequest: signRequest, sendReportAuto: sendReportAuto, reportAutoMail: reportAutoMail, openSignModal: openSignModal, signShare: signShare, signWhatsapp: signWhatsapp, signMail: signMail, signCopy: signCopy, signCloseModal: signCloseModal, signCancelReq: signCancelReq, signDismiss: signDismiss, signShareSigned: signShareSigned, refreshSignStatus: refreshSignStatus, renderSignPending: renderSignPending, ccListBackups: ccListBackups, renderCloudStatus: renderCloudStatus, archiveCloudAction: archiveCloudAction, bulkAutoMail: bulkAutoMail, reportAutoMail: reportAutoMail, cloudSyncAll: cloudSyncAll,
     listArchive: listArchive, listExpenses: listExpenses, toastMsg: toast,
     voiceCommand,
