@@ -1980,7 +1980,9 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     showBusy(false);
     working = false;
     /* המספר מתקדם בכל לחיצה על שליחה: ה-PDF שנוצר נושא את המספר הנוכחי, והטופס עובר למספר הבא */
-    try { await advanceDocNumberAfterSend(); if (typeof saveDraft === 'function') saveDraft(); } catch (e) { console.warn(e); }
+    /* המספר מתקדם רק כשהדוח חתום גם על ידי הטכנאי וגם על ידי הלקוח. דוח לא חתום מקדם את המספר רק כשהוא באמת נשלח או נשמר בארכיון (confirmSent) */
+    pkg.advanced = false;
+    try { if (!isCanvasBlank($('sigTech')) && !isCanvasBlank($('sigClient'))) { await advanceDocNumberAfterSend(); pkg.advanced = true; if (typeof saveDraft === 'function') saveDraft(); } } catch (e) { console.warn(e); }
     const kb = Math.max(1, Math.round(pkg.blob.size / 1024));
     $('sendInfo').innerHTML = 'דו"ח מס\' <strong>' + esc(pkg.meta.docNumber) + '</strong>' + (pkg.meta.client ? ' · ' + esc(pkg.meta.client) : '') +
       '<br><span style="color:#64748b">' + esc(pkg.name) + ' · ' + pkg.pages + ' עמודים · ' + kb + ' KB</span>';
@@ -2045,6 +2047,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
       return;
     }
     if (newId && cloudOn()) cloudUploadReport(newId).catch(e => console.warn('cloud upload', e));
+    if (!pkg.advanced) { try { await advanceDocNumberAfterSend(); } catch (e) { console.warn(e); } }
     const sent = pkg.meta.docNumber;
     pkg = null;
     closeSend();
