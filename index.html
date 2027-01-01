@@ -3333,7 +3333,8 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     const ext = f.type === 'application/pdf' ? 'pdf' : f.type === 'image/png' ? 'png' : 'jpg';
     const nm = (rec.date + ' ' + rec.category + (rec.supplier ? ' ' + rec.supplier : '') + ' ' + id + '.' + ext).replace(/[\\/:*?"<>|]/g, '_');
     const dp = String(rec.date).split('-'), sub = (dp.length === 3 ? dp[2] + '.' + dp[1] + '.' + dp[0] : String(rec.date)) + ' ' + rec.category; /* תיקייה לכל חשבונית: תאריך וסוג, למשל 08.01.2027 דלק */
-    const res = await cloudCall('saveFile', { kind: 'expenses', month: String(rec.date).slice(0, 7), sub: sub, name: nm, mime: f.type || 'image/jpeg', b64: await blobToB64(new Blob([f.buf], { type: f.type })) }, 90000);
+    const cd = rec.created ? new Date(rec.created) : new Date(), up = isNaN(cd) ? new Date() : cd, upMonth = up.getFullYear() + '-' + String(up.getMonth() + 1).padStart(2, '0'); /* החודש לפי יום ההעלאה, לא לפי תאריך החשבונית */
+    const res = await cloudCall('saveFile', { kind: 'expenses', month: upMonth, sub: sub, name: nm, mime: f.type || 'image/jpeg', b64: await blobToB64(new Blob([f.buf], { type: f.type })) }, 90000);
     await dbPut('expenses', Object.assign({}, await dbGet('expenses', id), { cloudId: res.fileId }));
     return true;
   }
