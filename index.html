@@ -2805,7 +2805,8 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
         }
       } finally { db.close(); }
     } catch (e) { alert('לא הצלחתי לשמור את החשבונית: ' + e.message); return; }
-    const m = date.slice(0, 7);
+    let m = date.slice(0, 7);
+    try { const r0 = await dbGet('expenses', savedId); if (r0) m = expUpMonth(r0); } catch (e) {}
     if ($('expMonth').value !== m) { $('expMonth').value = m; }
     toast('החשבונית נשמרה');
     if (savedId && cloudOn()) { (async () => { try { const r = await dbGet('expenses', savedId); if (r && !r.cloudId && !r.remote) await cloudUploadExpenseFile(savedId); } catch (e) { console.warn(e); } cloudSyncAll(); })(); }
@@ -2862,7 +2863,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     const month = $('expMonth').value;
     let all = [];
     try { all = await listExpenses(); } catch (e) { $('expList').innerHTML = '<p>האחסון בדפדפן אינו זמין (' + esc(e.message) + ').</p>'; return; }
-    expItems = all.filter(i => !month || (i.date || '').indexOf(month) === 0);
+    expItems = all.filter(i => !month || expUpMonth(i) === month); /* החודש לפי יום הצילום וההעלאה, כמו בתיקיות בדרייב */
     const groups = expGroups(expItems);
     const total = groups.reduce((a, g) => a + g.total, 0);
     $('expTotal').textContent = expItems.length ? 'סה"כ הוצאות: ' + money(total) + ' ₪ · ' + expItems.length + ' חשבוניות' : '';
@@ -2874,6 +2875,8 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
   }
 
   /* תאריך הצילום וההעלאה של החשבונית (מתי נשמרה באפליקציה) */
+  /* החודש שבו החשבונית צולמה והועלתה (YYYY-MM); אם אין, לפי תאריך החשבונית */
+  function expUpMonth(i) { const d = i && i.created ? new Date(i.created) : null; if (d && !isNaN(d)) return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); return String((i && i.date) || '').slice(0, 7); }
   function expCapDate(i) { const d = i && i.created ? new Date(i.created) : null; if (!d || isNaN(d)) return ''; return fmtDate(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')); }
   function expenseHtml(groups, month, total, count) {
     const th = 'style="background:#f1f5f9;border:1px solid #cbd5e1;padding:6px 8px;text-align:right;font-size:13px"';
