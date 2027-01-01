@@ -2656,10 +2656,39 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
     const numRe = /\d{1,3}(?:,\d{3})+[.,]\d{2}|\d+[.,]\d{2}(?!\d)/g;
     const toNum = t => { t = t.replace(/\s/g, ''); const m = t.match(/^(.*)[.,](\d{2})$/); return m ? parseFloat(m[1].replace(/[.,]/g, '') + '.' + m[2]) : NaN; };
     const keyRe = /סה["'״׳]?כ|סהכ|לתשלום|סך\s*הכל|סכום|total|amount|sum|balance/i;
-    const keyed = [], all = [];
-    lines.forEach(l => { (l.match(numRe) || []).forEach(t => { const v = toNum(t); if (!isNaN(v) && v > 0 && v < 100000) { all.push(v); if (keyRe.test(l)) keyed.push(v); } }); });
-    if (keyed.length) res.amount = Math.max.apply(null, keyed);
-    else if (all.length) res.amount = Math.max.apply(null, all);
+    /* סוגי שורות: לפני מע"מ, שורת המע"מ עצמה, וסכום סופי כולל מע"מ */
+    const netRe = /לפני\s*מע["'״׳]?מ|ללא\s*מע["'״׳]?מ|נטו|before\s*(?:vat|tax)|excl|net\b|subtotal|סכום\s*ביניים/i;
+    const vatRe = /מע["'״׳]?מ|\bvat\b|\btax\b/i, inclRe = /כולל|incl/i;
+    let rate = 18; try { const q = JSON.parse(localStorage.getItem('yoni_vat_settings_v1') || 'null'); if (q && Number(q.rate) >= 0) rate = Number(q.rate); } catch (e) {}
+    const keyed = [], all = [], nets = [], vats = [];
+    lines.forEach(l => {
+      const nl = l.replace(/\d+(?:[.,]\d+)?\s*%/g, ' ');
+      (nl.match(numRe) || []).forEach(t => {
+        const v = toNum(t); if (isNaN(v) || !(v > 0) || v >= 100000) return;
+        all.push(v);
+        if (netRe.test(l)) nets.push(v);
+        else if (vatRe.test(l) && !inclRe.test(l)) vats.push(v);
+        else if (keyRe.test(l)) keyed.push(v);
+      });
+    });
+    const r2 = x => Math.round(x * 100) / 100;
+    const net = nets.length ? Math.max.apply(null, nets) : null, vatF = vats.length ? Math.max.apply(null, vats) : null;
+    /* הסימן החזק ביותר: שלושה מספרים בחשבונית שמתחברים (לפני מע"מ + מע"מ = סך הכל). אז הסך הכל ברור גם אם השורות לא זוהו */
+    let tri = null;
+    { const u = Array.from(new Set(all.map(r2))).slice(0, 60);
+      for (const y of u) for (const v of u) { if (Math.abs(v - y * rate / 100) > 0.02 || v <= 0) continue; for (const x of u) { if (Math.abs(x - (y + v)) <= 0.02 && (!tri || x > tri.x)) tri = { y: y, v: v, x: x }; } } }
+    if (tri) { res.amount = tri.x; res.vat = tri.v; }
+    let tot = tri ? null : (keyed.length ? Math.max.apply(null, keyed) : null);
+    if (tot != null && net != null && Math.abs(tot - net) < 0.5) tot = null; /* "סה"כ" שהוא בעצם לפני מע"מ */
+    if (tri) { /* כבר נקבע */ }
+    else if (tot != null) {
+      res.amount = tot;
+      if (net != null && vatF == null && tot > net && Math.abs((tot - net) - net * rate / 100) <= Math.max(1, net * 0.02)) res.vat = r2(tot - net);
+      else if (vatF != null && vatF < tot && Math.abs(vatF - tot * rate / (100 + rate)) <= Math.max(1, tot * 0.02)) res.vat = vatF;
+    } else if (net != null) {
+      const v = (vatF != null && vatF < net * 0.5) ? vatF : r2(net * rate / 100);
+      res.amount = r2(net + v); res.vat = v; res.computedFromNet = net; res.rate = rate;
+    } else if (all.length) res.amount = Math.max.apply(null, all);
     const now = new Date(), minY = now.getFullYear() - 3;
     const dre = /(\d{1,2})\s*[./\-]\s*(\d{1,2})\s*[./\-]\s*(\d{4}|\d{2})\b/g;
     for (const l of lines) {
@@ -2690,9 +2719,12 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveD
       const found = [];
       if (r.date) { $('expDate').value = r.date; found.push('תאריך'); }
       if (r.amount != null) { $('expAmount').value = r.amount.toFixed(2); found.push('סכום'); }
+      if (r.vat != null) { $('expVat').value = r.vat.toFixed(2); found.push('מע"מ'); }
+      let calcNote = '';
+      if (r.computedFromNet != null) calcNote = ' נמצא סכום לפני מע"מ ' + r.computedFromNet.toFixed(2) + ', ולכן חושב מע"מ ' + r.rate + '% (' + r.vat.toFixed(2) + ') והסכום הכולל ' + r.amount.toFixed(2) + '.';
       if (r.supplier) { $('expSupplier').value = r.supplier; found.push('ספק'); }
       if (r.category) { expFillCats(r.category); found.push('קטגוריה'); }
-      note.textContent = found.length ? 'זוהו אוטומטית: ' + found.join(', ') + ' – בדוק ותקן במידת הצורך.' : 'לא זוהו פרטים ברורים – מלא ידנית.';
+      note.textContent = found.length ? 'זוהו אוטומטית: ' + found.join(', ') + '.' + calcNote + ' בדוק מול החשבונית ותקן במידת הצורך.' : 'לא זוהו פרטים ברורים – מלא ידנית.';
     } catch (e) {
       console.warn('ocr', e);
       if (expCurrent === cur) note.textContent = 'הזיהוי האוטומטי לא זמין כרגע (נדרש חיבור לאינטרנט) – מלא ידנית.';
